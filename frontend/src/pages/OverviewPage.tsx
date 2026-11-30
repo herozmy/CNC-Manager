@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { LayoutGrid, List, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import type { Drawing } from '../api/types'
 import DeleteSheet from '../components/DeleteSheet'
@@ -10,13 +10,14 @@ import { Button } from '../components/ui/Button'
 import { EmptyState, ErrorState, Spinner } from '../components/ui/State'
 import DrawingCatalog from '../components/DrawingCatalog'
 import { useAccess } from '../auth/permissions'
-import OwnerSelect from '../components/OwnerSelect'
+import { ownerFromParams } from '../lib/ownerFilter'
 import { useDebounced } from '../lib/useDebounced'
 
 /** 总览：首页，按最近更新排序的图纸，可按图纸号/类型/材料/程序号搜索。 */
 export default function OverviewPage() {
   const access = useAccess()
-  const [ownerUserId, setOwnerUserId] = useState<number | ''>('')
+  const [params] = useSearchParams()
+  const ownerUserId = access.admin ? ownerFromParams(params) : undefined
   const [input, setInput] = useState('')
   const [deleting, setDeleting] = useState<Drawing | null>(null)
   const [editing, setEditing] = useState<Drawing | null>(null)
@@ -25,7 +26,7 @@ export default function OverviewPage() {
   const q = useDebounced(input.trim())
   const query = useInfiniteQuery({
     queryKey: ['drawings', q, ownerUserId],
-    queryFn: ({ pageParam }) => api.listDrawings(q, pageParam, 20, access.admin && ownerUserId !== '' ? ownerUserId : undefined),
+    queryFn: ({ pageParam }) => api.listDrawings(q, pageParam, 20, ownerUserId),
     enabled: access.can('read'),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page * last.size < last.total ? last.page + 1 : undefined),
@@ -45,7 +46,6 @@ export default function OverviewPage() {
           新建图纸
         </Link>}
       </header>
-      {access.admin && <div className="mb-3"><OwnerSelect value={ownerUserId} onChange={setOwnerUserId} includeUnassigned includeDisabled label="筛选所属账号" /></div>}
 
       <div className="sticky top-0 z-[5] mb-4 flex flex-wrap items-center gap-3 bg-canvas/95 py-2 backdrop-blur">
         <label className="relative block min-w-0 flex-1 basis-64">

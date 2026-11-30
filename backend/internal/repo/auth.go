@@ -164,7 +164,7 @@ func authenticate(ctx context.Context, db sqlx.QueryerContext, username, passwor
 
 // Login verifies the password and creates its session in a single transaction,
 // so an in-flight login cannot restore a session after a password change.
-func (r *Repo) Login(ctx context.Context, username, password string, lifetime time.Duration) (domain.User, string, error) {
+func (r *Repo) Login(ctx context.Context, username, password string, lifetime time.Duration, idle bool) (domain.User, string, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return domain.User{}, "", err
@@ -174,7 +174,7 @@ func (r *Repo) Login(ctx context.Context, username, password string, lifetime ti
 	if err != nil {
 		return domain.User{}, "", err
 	}
-	token, _, err := createSession(ctx, tx, u.ID, lifetime)
+	token, _, err := createSession(ctx, tx, u.ID, lifetime, idle)
 	if err != nil {
 		return domain.User{}, "", err
 	}
@@ -188,19 +188,19 @@ func (r *Repo) Login(ctx context.Context, username, password string, lifetime ti
 }
 
 // CreateSession 创建会话，返回明文令牌与过期时间；数据库只存令牌哈希。
-func (r *Repo) CreateSession(ctx context.Context, userID int64, lifetime time.Duration) (string, time.Time, error) {
-	return createSession(ctx, r.db, userID, lifetime)
+func (r *Repo) CreateSession(ctx context.Context, userID int64, lifetime time.Duration, idle bool) (string, time.Time, error) {
+	return createSession(ctx, r.db, userID, lifetime, idle)
 }
 
-func createSession(ctx context.Context, db sqlx.ExecerContext, userID int64, lifetime time.Duration) (string, time.Time, error) {
+func createSession(ctx context.Context, db sqlx.ExecerContext, userID int64, lifetime time.Duration, idle bool) (string, time.Time, error) {
 	token, err := auth.NewToken()
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	expires := time.Now().UTC().Add(lifetime)
 	_, err = db.ExecContext(ctx,
-		`INSERT INTO user_session (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)`,
-		auth.HashToken(token), userID, expires.Format(time.RFC3339Nano), domain.Now())
+		`INSERT INTO user_session (token_hash, user_id, expires_at, created_at, idle_timeout) VALUES (?, ?, ?, ?, ?)`,
+		auth.HashToken(token), userID, expires.Format(time.RFC3339Nano), domain.Now(), idle)
 	return token, expires, wrap(err)
 }
 
@@ -215,6 +215,19 @@ func (r *Repo) UserBySession(ctx context.Context, token string) (domain.User, er
 		return domain.User{}, wrap(err)
 	}
 	return rec.user()
+}
+
+// RenewIdleSession only extends a still-live sliding session.
+func (r *Repo) RenewIdleSession(ctx context.Context, token string, lifetime time.Duration) (bool, error) {
+	now := time.Now().UTC()
+	res, err := r.db.ExecContext(ctx, `UPDATE user_session SET expires_at = MAX(expires_at, ?)
+		WHERE token_hash = ? AND idle_timeout = 1 AND expires_at > ?`,
+		now.Add(lifetime).Format(time.RFC3339Nano), auth.HashToken(token), now.Format(time.RFC3339Nano))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 // DeleteSession 注销一个会话。

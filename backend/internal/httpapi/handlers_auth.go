@@ -10,7 +10,10 @@ import (
 	"cnc-manager/internal/domain"
 )
 
+const idleLifetime = 30 * time.Minute
+
 type credentialsInput struct {
+	RememberMe  bool   `json:"rememberMe"`
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Password    string `json:"password"`
@@ -49,7 +52,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "登录失败次数过多，请一分钟后重试")
 		return
 	}
-	user, token, err := s.repo.Login(r.Context(), in.Username, in.Password, s.sessionLifetime)
+	lifetime := idleLifetime
+	if in.RememberMe {
+		lifetime = s.sessionLifetime
+	}
+	user, token, err := s.repo.Login(r.Context(), in.Username, in.Password, lifetime, !in.RememberMe)
 	if err != nil {
 		if errors.Is(err, domain.ErrUnauthorized) {
 			s.recordLoginFailure(key)
@@ -61,7 +68,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLoginFailures(key)
-	http.SetCookie(w, s.sessionCookie(r, token, int(s.sessionLifetime.Seconds())))
+	http.SetCookie(w, s.sessionCookie(r, token, int(lifetime.Seconds())))
 	writeJSON(w, http.StatusOK, user)
 }
 
@@ -105,13 +112,26 @@ func (s *Server) clearLoginFailures(key string) {
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user domain.User) {
-	token, _, err := s.repo.CreateSession(r.Context(), user.ID, s.sessionLifetime)
+	token, _, err := s.repo.CreateSession(r.Context(), user.ID, idleLifetime, true)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	http.SetCookie(w, s.sessionCookie(r, token, int(s.sessionLifetime.Seconds())))
+	http.SetCookie(w, s.sessionCookie(r, token, int(idleLifetime.Seconds())))
 	writeJSON(w, http.StatusOK, user)
+}
+
+func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
+	c, _ := r.Cookie(authCookieName) // requireAuth has validated the cookie.
+	renewed, err := s.repo.RenewIdleSession(r.Context(), c.Value, idleLifetime)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if renewed {
+		http.SetCookie(w, s.sessionCookie(r, c.Value, int(idleLifetime.Seconds())))
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {

@@ -1,14 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, LogOut, Moon, Settings, Sun, UserCircle2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { setSession, useSession } from '../auth/session'
+import OwnerSelect from '../components/OwnerSelect'
+import { ownerFromParams } from '../lib/ownerFilter'
 import { useTheme } from './theme'
 
 export default function AccountToolbar({ className = '' }: { className?: string }) {
   const session = useSession().data
   const user = session?.state === 'in' ? session.user : undefined
+  const { pathname } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const showFilter = user?.enabled && user.role === 'admin' && (pathname === '/' || /^\/machines\/?$/.test(pathname))
   const { theme, toggle } = useTheme()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -54,6 +59,18 @@ export default function AccountToolbar({ className = '' }: { className?: string 
           <Link role="menuitem" tabIndex={-1} to="/me/account" onClick={() => { setOpen(false); trigger.current?.focus() }} className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm text-body hover:bg-hover focus:bg-hover focus:outline-none"><Settings className="size-4" aria-hidden />账号管理</Link>
           <button role="menuitem" tabIndex={-1} type="button" aria-disabled={logout.isPending} onClick={() => { if (pending.current) return; pending.current = true; logout.mutate() }} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-sm text-danger hover:bg-danger-soft focus:bg-danger-soft focus:outline-none aria-disabled:opacity-50"><LogOut className="size-4" aria-hidden />{logout.isPending ? '正在退出…' : '退出登录'}</button>
         </div>
+        {showFilter && <div className="mt-1 border-t border-line px-3 py-2" onKeyDown={e => {
+          if (e.key === 'Escape') { setOpen(false); trigger.current?.focus() }
+        }}>
+          <OwnerSelect label="筛选所属账号" includeDisabled includeUnassigned value={ownerFromParams(params) ?? ''} onChange={value => {
+            const next = new URLSearchParams(params)
+            if (value === '') next.delete('owner')
+            else next.set('owner', String(value))
+            setParams(next, { replace: true })
+            setOpen(false)
+            trigger.current?.focus()
+          }} />
+        </div>}
       </div>}
     </div>
   </div>

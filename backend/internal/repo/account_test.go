@@ -21,8 +21,8 @@ func TestPasswordChangeRollbackAndIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	one, _, _ := r.CreateSession(ctx, u.ID, time.Hour)
-	other, _, _ := r.CreateSession(ctx, 2, time.Hour)
+	one, _, _ := r.CreateSession(ctx, u.ID, time.Hour, false)
+	other, _, _ := r.CreateSession(ctx, 2, time.Hour, false)
 	_, err = r.db.Exec(`CREATE TRIGGER reject_session_delete BEFORE DELETE ON user_session BEGIN SELECT RAISE(ABORT, 'test failure'); END`)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestConcurrentOldPasswordLoginCannotSurviveChange(t *testing.T) {
 		var token string
 		var loginErr, changeErr error
 		wg.Add(2)
-		go func() { defer wg.Done(); <-start; _, token, loginErr = r.Login(ctx, "admin", "password123", time.Hour) }()
+		go func() { defer wg.Done(); <-start; _, token, loginErr = r.Login(ctx, "admin", "password123", time.Hour, false) }()
 		go func() {
 			defer wg.Done()
 			<-start

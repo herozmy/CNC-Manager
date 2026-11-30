@@ -208,7 +208,7 @@ func TestV1WebMigrationAndRecovery(t *testing.T) {
 	raw := legacyArchive(t, nil)
 	dest, db := fixture(t, "original")
 	originalNC := seed(t, dest, db)
-	_, token, err := dest.Repo.Login(ctx, "original", "password123", time.Hour)
+	_, token, err := dest.Repo.Login(ctx, "original", "password123", time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestV1WebMigrationAndRecovery(t *testing.T) {
 	if _, err := dest.Repo.UserBySession(ctx, token); err == nil {
 		t.Fatal("old session survived import")
 	}
-	user, _, err := dest.Repo.Login(ctx, "legacyadmin", "LegacyPassword123", time.Hour)
+	user, _, err := dest.Repo.Login(ctx, "legacyadmin", "LegacyPassword123", time.Hour, false)
 	if err != nil || user.Role != "admin" {
 		t.Fatal(user, err)
 	}
@@ -282,7 +282,7 @@ func TestV1WebMigrationAndRecovery(t *testing.T) {
 	if _, err := dest.Apply(ctx, recovery); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := dest.Repo.Login(ctx, "original", "password123", time.Hour); err != nil {
+	if _, _, err := dest.Repo.Login(ctx, "original", "password123", time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := dest.Files.ReadAll(originalNC); err != nil {
@@ -294,7 +294,7 @@ func TestInvalidV1ArchivesNeverChangeDestination(t *testing.T) {
 	ctx := context.Background()
 	raw := legacyArchive(t, nil)
 	dest, _ := fixture(t, "original")
-	_, token, _ := dest.Repo.Login(ctx, "original", "password123", time.Hour)
+	_, token, _ := dest.Repo.Login(ctx, "original", "password123", time.Hour, false)
 	unchanged := func(n string, b []byte) (string, []byte) { return n, b }
 	cases := map[string][]byte{
 		"missing NC": rewrite(t, raw, func(n string, b []byte) (string, []byte) {

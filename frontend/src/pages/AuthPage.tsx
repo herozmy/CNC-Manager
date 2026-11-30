@@ -13,6 +13,7 @@ export default function AuthPage({ setup, notice, initialUsername = '' }: { setu
   const [username, setUsername] = useState(initialUsername)
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,7 +28,7 @@ export default function AuthPage({ setup, notice, initialUsername = '' }: { setu
     }
     setBusy(true)
     try {
-      const user = setup ? await api.setup(username.trim(), displayName.trim(), password) : await api.login(username.trim(), password)
+      const user = setup ? await api.setup(username.trim(), displayName.trim(), password) : await api.login(username.trim(), password, rememberMe)
       setSession(qc, { state: 'in', user }) // 换了账号，旧缓存一律丢弃
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '无法连接服务器')
@@ -55,6 +56,10 @@ export default function AuthPage({ setup, notice, initialUsername = '' }: { setu
           hint={setup ? '至少 8 位' : undefined}
         />
         {setup && <Field label="确认密码" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />}
+        {!setup && <div>
+          <label className="flex min-h-12 items-center gap-3 text-sm font-medium"><input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} aria-describedby="login-timeout" />保持登录</label>
+          <p id="login-timeout" className="text-sm text-muted">默认连续 30 分钟无操作后需重新登录。</p>
+        </div>}
         {error && (
           <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}

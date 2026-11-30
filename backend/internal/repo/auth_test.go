@@ -61,7 +61,7 @@ func TestDisabledUserCannotLogin(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
 	u, _ := r.CreateFirstUser(ctx, "admin", "", "password123")
-	token, _, _ := r.CreateSession(ctx, u.ID, time.Hour)
+	token, _, _ := r.CreateSession(ctx, u.ID, time.Hour, false)
 	if _, err := r.db.Exec(`UPDATE app_user SET enabled = 0 WHERE id = ?`, u.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestSessionLifecycle(t *testing.T) {
 	ctx := context.Background()
 	u, _ := r.CreateFirstUser(ctx, "admin", "", "password123")
 
-	token, expires, err := r.CreateSession(ctx, u.ID, time.Hour)
+	token, expires, err := r.CreateSession(ctx, u.ID, time.Hour, false)
 	if err != nil || token == "" || time.Until(expires) < 59*time.Minute {
 		t.Fatalf("创建会话失败: %q %v %v", token, expires, err)
 	}
@@ -106,8 +106,8 @@ func TestExpiredSessionsAreRejectedAndCleaned(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
 	u, _ := r.CreateFirstUser(ctx, "admin", "", "password123")
-	expired, _, _ := r.CreateSession(ctx, u.ID, -time.Minute)
-	live, _, _ := r.CreateSession(ctx, u.ID, time.Hour)
+	expired, _, _ := r.CreateSession(ctx, u.ID, -time.Minute, false)
+	live, _, _ := r.CreateSession(ctx, u.ID, time.Hour, false)
 	if _, err := r.UserBySession(ctx, expired); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatal("过期会话不应有效")
 	}

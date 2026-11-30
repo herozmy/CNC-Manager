@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Machine, MachineInput } from '../api/types'
 import { detail, mockApi, operation, renderApp, user } from '../test-utils'
+import App from '../App'
 import MachineSheet from '../components/MachineSheet'
 import MachinePage from './MachinePage'
 import MachinesPage from './MachinesPage'
@@ -15,14 +16,20 @@ afterEach(() => vi.unstubAllGlobals())
 
 test('机台筛选保留查询条件，管理员可筛选所属账号', async () => {
   const calls = mockApi((r) => {
+    if (r.path === '/auth/status') return { body: { setupRequired: false } }
+    if (r.path === '/auth/me') return { body: user }
     if (r.path === '/admin/users') return { body: [user, member] }
     if (r.path.startsWith('/machines?')) return { body: page([machine({ enabled: false })]) }
   })
-  renderApp(<MachinesPage />, '/machines?q=CNC&status=disabled&owner=2')
+  renderApp(<App />, '/machines?q=CNC&status=disabled&owner=2')
   await screen.findByText('CNC-01')
   expect(screen.getByLabelText('搜索机台')).toHaveValue('CNC')
   expect(screen.getByLabelText('机台状态')).toHaveValue('disabled')
-  expect(screen.getByLabelText('筛选所属账号')).toHaveValue('2')
+  expect(screen.queryByLabelText('筛选所属账号')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '账号菜单' }))
+  await waitFor(() => expect(screen.getByLabelText('筛选所属账号')).toHaveValue('2'))
+  await userEvent.selectOptions(screen.getByLabelText('筛选所属账号'), '0')
+  await waitFor(() => expect(calls.some(r => r.path.includes('ownerUserId=0') && r.path.includes('q=CNC') && r.path.includes('enabled=false'))).toBe(true))
   expect(calls.some((r) => r.path.includes('q=CNC') && r.path.includes('enabled=false') && r.path.includes('ownerUserId=2'))).toBe(true)
   expect(screen.getByRole('link', { name: /CNC-01/ })).toHaveAttribute('href', '/machines/1')
   await userEvent.setup().selectOptions(screen.getByLabelText('机台状态'), 'enabled')

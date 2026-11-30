@@ -21,7 +21,7 @@ func TestRestoreTransactionRollsBackDataAndSessions(t *testing.T) {
 	if _, err := dest.CreateFirstUser(ctx, "original", "原账号", "password123"); err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := dest.Login(ctx, "original", "password123", time.Hour)
+	_, token, err := dest.Login(ctx, "original", "password123", time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}

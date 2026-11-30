@@ -77,6 +77,7 @@ func New(o Options) *Server {
 
 		api.Group(func(p chi.Router) {
 			p.Use(s.requireAuth, s.auditFailedRequests)
+			p.Post("/auth/activity", s.handleActivity)
 			p.Get("/auth/me", s.handleMe)
 			p.Put("/auth/me", s.handleUpdateMe)
 			p.Put("/auth/password", s.handleChangePassword)

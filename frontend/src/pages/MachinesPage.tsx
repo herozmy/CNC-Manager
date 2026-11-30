@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useAccess } from '../auth/permissions'
 import MachineSheet from '../components/MachineSheet'
 import MachineStatusBadge from '../components/MachineStatusBadge'
-import OwnerSelect from '../components/OwnerSelect'
+import { ownerFromParams } from '../lib/ownerFilter'
 import { Button } from '../components/ui/Button'
 import { EmptyState, ErrorState, Spinner } from '../components/ui/State'
 import { useDebounced } from '../lib/useDebounced'
@@ -17,8 +17,7 @@ export default function MachinesPage() {
   const [params, setParams] = useSearchParams()
   const input = params.get('q') ?? ''
   const status = params.get('status') ?? ''
-  const ownerParam = params.get('owner') ?? ''
-  const ownerUserId = /^\d+$/.test(ownerParam) ? Number(ownerParam) : undefined
+  const ownerUserId = ownerFromParams(params)
   const change = (key: string, value: string) => setParams((previous) => { const next = new URLSearchParams(previous); if (value) next.set(key, value); else next.delete(key); return next }, { replace: true })
   const q = useDebounced(input.trim())
   const enabled = status === 'enabled' ? true : status === 'disabled' ? false : undefined
@@ -47,7 +46,6 @@ export default function MachinesPage() {
         <span className="relative block"><Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-subtle" aria-hidden /><input type="search" value={input} onChange={(e) => change('q', e.target.value)} placeholder="机台编号、名称、控制系统" enterKeyHint="search" className="h-12 w-full rounded-md border border-line-strong bg-surface pr-3 pl-10 text-base focus:outline-2 focus:outline-accent" /></span>
       </label>
       <label className="block w-full space-y-1.5 text-sm font-medium text-body sm:w-40">机台状态<select aria-label="机台状态" className="h-12 w-full rounded-md border border-line-strong bg-surface px-3 text-base focus:outline-2 focus:outline-accent" value={status} onChange={(e) => change('status', e.target.value)}><option value="">全部状态</option><option value="enabled">启用</option><option value="disabled">停用</option></select></label>
-      {access.admin && <div className="w-full sm:w-48"><OwnerSelect value={ownerUserId ?? ''} onChange={(value) => change('owner', String(value))} includeDisabled includeUnassigned label="筛选所属账号" /></div>}
     </div>
     {query.isPending && <Spinner />}
     {query.isError && <ErrorState message="机台加载失败" onRetry={() => query.refetch()} />}

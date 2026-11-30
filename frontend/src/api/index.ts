@@ -32,7 +32,8 @@ export const api = {
   me: () => http.get<User>('/auth/me'),
   updateMe: (displayName: string) => http.put<User>('/auth/me', { displayName }),
   changePassword: (currentPassword: string, newPassword: string) => http.put<void>('/auth/password', { currentPassword, newPassword }),
-  login: (username: string, password: string) => http.post<User>('/auth/login', { username, password }),
+  activity: () => http.post<void>('/auth/activity'),
+  login: (username: string, password: string, rememberMe = false) => http.post<User>('/auth/login', { username, password, rememberMe }),
   setup: (username: string, displayName: string, password: string) =>
     http.post<User>('/auth/setup', { username, displayName, password }),
   logout: () => http.post<void>('/auth/logout'),

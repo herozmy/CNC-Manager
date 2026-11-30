@@ -1,3 +1,4 @@
+import { useSessionActivity } from './auth/useSessionActivity'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -34,6 +35,7 @@ export default function App() {
 function Application() {
   const qc = useQueryClient()
   const session = useSession()
+  useSessionActivity(session.data?.state === 'in' ? session.data.user.id : undefined)
   const location = useLocation()
   const [checking, setChecking] = useState(false)
   const [denied, setDenied] = useState<{ locationKey: string; authorization: string } | null>(null)

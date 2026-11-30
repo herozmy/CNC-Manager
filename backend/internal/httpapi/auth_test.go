@@ -39,7 +39,7 @@ func TestSetupLoginSessionLogout(t *testing.T) {
 	}
 
 	cookie := setupAdmin(t, h)
-	if !cookie.HttpOnly || cookie.Path != "/api" || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 3600 {
+	if !cookie.HttpOnly || cookie.Path != "/api" || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 1800 {
 		t.Fatalf("Cookie 属性异常: %+v", cookie)
 	}
 	decode(t, do(t, h, http.MethodGet, "/api/auth/status", ""), &status)
@@ -160,5 +160,49 @@ func TestStaticFallback(t *testing.T) {
 	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/drawings/1", nil))
 	if rec.Body.String() != "page" {
 		t.Fatalf("非 API 路径应交给前端，得到 %q", rec.Body.String())
+	}
+}
+
+func TestActivityRenewsOnlyLiveDefaultSessions(t *testing.T) {
+	h, _, db := newTestServerMax(t, 1<<20)
+	c := setupAdmin(t, h)
+	if _, err := db.Exec("UPDATE user_session SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','+2 minutes')"); err != nil {
+		t.Fatal(err)
+	}
+	var before, after string
+	read := func(dest *string) {
+		t.Helper()
+		if err := db.QueryRow("SELECT expires_at FROM user_session").Scan(dest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(&before)
+	poll := do(t, h, "GET", "/api/auth/me", "", c)
+	read(&after)
+	if poll.Code != 200 || len(poll.Result().Cookies()) != 0 || before != after {
+		t.Fatal("background poll renewed session")
+	}
+	rec := do(t, h, "POST", "/api/auth/activity", "", c)
+	read(&after)
+	if rec.Code != 204 || sessionCookie(t, rec).MaxAge != 1800 || after <= before {
+		t.Fatal("activity did not renew session")
+	}
+	if _, err := db.Exec("UPDATE user_session SET expires_at = '2000-01-01T00:00:00Z'"); err != nil {
+		t.Fatal(err)
+	}
+	if do(t, h, "POST", "/api/auth/activity", "", c).Code != 401 {
+		t.Fatal("expired session accepted")
+	}
+	long := sessionCookie(t, do(t, h, "POST", "/api/auth/login", `{"username":"admin","password":"password123","rememberMe":true}`))
+	if long.MaxAge != 3600 {
+		t.Fatal("remembered session should use configured lifetime")
+	}
+	rec = do(t, h, "POST", "/api/auth/activity", "", long)
+	if rec.Code != 204 || len(rec.Result().Cookies()) != 0 {
+		t.Fatal("remembered session lifetime changed")
+	}
+	short := sessionCookie(t, do(t, h, "POST", "/api/auth/login", `{"username":"admin","password":"password123"}`))
+	if short.MaxAge != 1800 {
+		t.Fatal("login default should be 30 minutes")
 	}
 }

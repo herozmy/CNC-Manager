@@ -97,11 +97,11 @@ func TestMigrationRoundTripAcrossKeysAndRecovery(t *testing.T) {
 	source, srcDB := fixture(t, "sourceadmin")
 	rel := seed(t, source, srcDB)
 	srcUser, _ := source.Repo.Authenticate(ctx, "sourceadmin", "password123")
-	source.Repo.CreateSession(ctx, srcUser.ID, time.Hour)
+	source.Repo.CreateSession(ctx, srcUser.ID, time.Hour, false)
 	raw := archive(t, source)
 	dest, dstDB := fixture(t, "destination")
 	keyBefore, _ := os.ReadFile(dest.Layout.KeyPath)
-	_, oldToken, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour)
+	_, oldToken, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,10 +123,10 @@ func TestMigrationRoundTripAcrossKeysAndRecovery(t *testing.T) {
 	if _, err := dest.Repo.UserBySession(ctx, oldToken); err == nil {
 		t.Fatal("old session survived")
 	}
-	if _, _, err := dest.Repo.Login(ctx, "sourceadmin", "password123", time.Hour); err != nil {
+	if _, _, err := dest.Repo.Login(ctx, "sourceadmin", "password123", time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour); err == nil {
+	if _, _, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour, false); err == nil {
 		t.Fatal("destination account survived overwrite")
 	}
 	got, err := dest.Files.ReadAll(rel)
@@ -162,7 +162,7 @@ func TestMigrationRoundTripAcrossKeysAndRecovery(t *testing.T) {
 	if _, err := dest.Apply(ctx, recovery); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour); err != nil {
+	if _, _, err := dest.Repo.Login(ctx, "destination", "password123", time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 	var drawings int
@@ -194,7 +194,7 @@ func TestPortableBackupBothDirections(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := pair[1].Repo.Login(ctx, "workshop", "password123", time.Hour); err != nil {
+		if _, _, err := pair[1].Repo.Login(ctx, "workshop", "password123", time.Hour, false); err != nil {
 			t.Fatal(err)
 		}
 		got, err := pair[1].Files.ReadAll(rel)
@@ -236,7 +236,7 @@ func TestInvalidArchivesNeverChangeDestination(t *testing.T) {
 	seed(t, source, db)
 	raw := archive(t, source)
 	dest, dstDB := fixture(t, "original")
-	_, token, _ := dest.Repo.Login(context.Background(), "original", "password123", time.Hour)
+	_, token, _ := dest.Repo.Login(context.Background(), "original", "password123", time.Hour, false)
 	unchanged := func(name string, b []byte) (string, []byte) { return name, b }
 	cases := map[string][]byte{
 		"not zip":   []byte("bad"),
@@ -313,7 +313,7 @@ func TestRecoveryFailureStopsImport(t *testing.T) {
 	if _, err := dest.Apply(context.Background(), stage); err == nil {
 		t.Fatal("import succeeded without recovery backup")
 	}
-	if _, _, err := dest.Repo.Login(context.Background(), "original", "password123", time.Hour); err != nil {
+	if _, _, err := dest.Repo.Login(context.Background(), "original", "password123", time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 }
