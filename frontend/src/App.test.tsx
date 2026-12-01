@@ -147,6 +147,34 @@ test('已登录直接进入总览，并提供新建图纸入口', async () => {
   }
 })
 
+test('从图纸详情返回时保留搜索、账号筛选和台账表偏好', async () => {
+  const member = { ...user, id: 2, username: 'operator', displayName: '加工员' }
+  mockApi(r => {
+    if (r.path === '/auth/status') return { body: { setupRequired: false } }
+    if (r.path === '/auth/me') return { body: user }
+    if (r.path === '/admin/users') return { body: [member] }
+    if (r.path.startsWith('/drawings?')) return { body: { items: [drawing()], total: 1, page: 1, size: 20 } }
+    if (r.path === '/drawings/1/detail') return { body: detail([]) }
+  })
+  const u = userEvent.setup()
+  renderApp(<App />, '/?owner=2&q=D-1001')
+  try {
+    expect(await screen.findByRole('button', { name: '清除所属账号筛选：加工员' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: '台账表' }))
+    await u.click(await screen.findByRole('link', { name: 'D-1001' }))
+    const back = await screen.findByRole('link', { name: '返回总览' })
+    expect(back).toHaveAttribute('href', '/?owner=2&q=D-1001')
+    await u.click(back)
+    expect(await screen.findByRole('searchbox')).toHaveValue('D-1001')
+    expect(screen.getByRole('button', { name: '台账表' })).toHaveAttribute('aria-pressed', 'true')
+    await u.click(await screen.findByRole('button', { name: '清除所属账号筛选：加工员' }))
+    expect(screen.queryByRole('button', { name: /清除所属账号筛选/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('D-1001')
+  } finally {
+    localStorage.removeItem('cnc-drawing-view')
+  }
+})
+
 test('会话过期（接口返回 401）后回到登录页', async () => {
   let expired = false
   mockApi((r) => {

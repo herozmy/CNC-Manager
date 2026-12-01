@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, ScrollRestoration } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 
-const router = createBrowserRouter([{ path: '*', element: <App /> }])
+const router = createBrowserRouter([{ path: '*', element: <><App /><ScrollRestoration getKey={location => location.pathname === '/' ? location.pathname + location.search : location.key} /></> }])
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

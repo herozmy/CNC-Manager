@@ -2,7 +2,7 @@ import { useAccess } from '../auth/permissions'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api'
 import OwnerSelect from '../components/OwnerSelect'
 import { ApiError } from '../api/client'
@@ -104,6 +104,9 @@ type Sheet = { kind: 'drawing' } | { kind: 'op'; op?: Operation } | { kind: 'pro
 
 /** 图纸详情：图纸信息 → 工序 → 程序。 */
 export default function DrawingPage() {
+  const { state } = useLocation()
+  const overviewSearch = typeof state?.overviewSearch === 'string' ? state.overviewSearch : ''
+  const overviewUrl = overviewSearch ? `/?${overviewSearch}` : '/'
   const access = useAccess()
   const qc = useQueryClient()
   const [assignOwner, setAssignOwner] = useState<number | ''>('')
@@ -123,10 +126,10 @@ export default function DrawingPage() {
   return (
     <main className="page-width min-w-0 px-4 pt-4 pb-8 md:px-6">
       <div className="mb-3 flex min-w-0 items-center gap-1">
-      <Link to="/" aria-label="返回总览" className="inline-flex size-12 shrink-0 items-center justify-center rounded-md hover:bg-hover">
+      <Link to={overviewUrl} aria-label="返回总览" className="inline-flex size-12 shrink-0 items-center justify-center rounded-md hover:bg-hover">
         <ArrowLeft className="size-6" aria-hidden />
       </Link>
-      {query.data && <Breadcrumbs className="mb-0 flex-1" items={[{ label: '总览', to: '/' }, { label: query.data.drawingNo, mono: true }]} />}
+      {query.data && <Breadcrumbs className="mb-0 flex-1" items={[{ label: '总览', to: overviewUrl }, { label: query.data.drawingNo, mono: true }]} />}
       </div>
       {valid && query.isPending && <Spinner />}
       {(notFound || !valid) && <EmptyState title="图纸不存在或已被删除" />}

@@ -184,7 +184,10 @@ export default function ProgramPage() {
           </div>
 
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
-          <aside className="min-w-0 space-y-4">
+          {(selected ?? current) && <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+            <ProgramWorkbench version={(selected ?? current)!} programId={programId} canCompare={versions.data.length > 1} onEdit={() => setViewVersion((selected ?? current)!)} />
+          </div>}
+          <aside className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
             <ProgramContext operation={op} material={drawing.data?.material ?? ''} drawingId={drawingId} programId={programId} />
           {versions.data.length === 0 ? (
             <EmptyState title="还没有版本">
@@ -214,7 +217,6 @@ export default function ProgramPage() {
             </div>
           )}
           </aside>
-          {(selected ?? current) && <ProgramWorkbench version={(selected ?? current)!} programId={programId} canCompare={versions.data.length > 1} onEdit={() => setViewVersion((selected ?? current)!)} />}
           </div>
         </>
       )}

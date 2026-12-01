@@ -1,5 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
-import { LayoutGrid, List, Search } from 'lucide-react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { LayoutGrid, List, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -16,13 +16,31 @@ import { useDebounced } from '../lib/useDebounced'
 /** 总览：首页，按最近更新排序的图纸，可按图纸号/类型/材料/程序号搜索。 */
 export default function OverviewPage() {
   const access = useAccess()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const ownerUserId = access.admin ? ownerFromParams(params) : undefined
-  const [input, setInput] = useState('')
+  const input = params.get('q') ?? ''
+  const owner = useQuery({ queryKey: ['admin-users'], queryFn: api.users, retry: false, enabled: ownerUserId !== undefined && ownerUserId !== 0 })
+  const ownerName = owner.data?.find(user => user.id === ownerUserId)?.displayName
+  function updateFilter(key: 'q' | 'owner', value?: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true, preventScrollReset: true })
+  }
   const [deleting, setDeleting] = useState<Drawing | null>(null)
   const [editing, setEditing] = useState<Drawing | null>(null)
   const [saved, setSaved] = useState(false)
-  const [displayMode, setDisplayMode] = useState<'grid' | 'table'>(() => window.matchMedia?.('(min-width: 1024px)').matches ? 'table' : 'grid')
+  const [displayMode, setDisplayMode] = useState<'grid' | 'table'>(() => {
+    try {
+      const saved = localStorage.getItem('cnc-drawing-view')
+      if (saved === 'grid' || saved === 'table') return saved
+    } catch { /* Storage can be disabled. */ }
+    return window.matchMedia?.('(min-width: 1024px)').matches ? 'table' : 'grid'
+  })
+  function changeDisplayMode(mode: 'grid' | 'table') {
+    setDisplayMode(mode)
+    try { localStorage.setItem('cnc-drawing-view', mode) } catch { /* Keep the current view. */ }
+  }
   const q = useDebounced(input.trim())
   const query = useInfiniteQuery({
     queryKey: ['drawings', q, ownerUserId],
@@ -40,7 +58,12 @@ export default function OverviewPage() {
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">图纸台账</h1>
-          {query.isSuccess && <p className="text-sm text-muted">{q ? `找到 ${total} 张图纸` : `共 ${total} 张图纸`}</p>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {query.isSuccess && <p className="text-sm text-muted">{q || ownerUserId !== undefined ? `找到 ${total} 张图纸` : `共 ${total} 张图纸`}</p>}
+            {ownerUserId !== undefined && <button type="button" onClick={() => updateFilter('owner')} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-2 text-left text-sm text-accent hover:bg-accent-soft" aria-label={`清除所属账号筛选：${ownerUserId === 0 ? '待分配' : ownerName || `账号 ${ownerUserId}`}`}>
+              <span className="break-words">所属账号：{ownerUserId === 0 ? '待分配' : ownerName || `账号 ${ownerUserId}`}</span><X className="size-4 shrink-0" aria-hidden />
+            </button>}
+          </div>
         </div>
         {access.can('create') && <Link to="/drawings/new" className="hidden min-h-12 items-center rounded-md bg-action px-5 text-sm font-semibold text-on-action hover:brightness-110 md:inline-flex">
           新建图纸
@@ -54,15 +77,15 @@ export default function OverviewPage() {
           <input
             type="search"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => updateFilter('q', e.target.value)}
             placeholder="图纸号、类型、材料、程序号"
             enterKeyHint="search"
             className="h-12 w-full rounded-md border border-line-strong bg-surface pr-4 pl-12 text-base focus:outline-2 focus:outline-accent"
           />
         </label>
         <div role="group" aria-label="图纸显示方式" className="inline-flex shrink-0 gap-1 rounded-md border border-line bg-surface p-1">
-          <button type="button" aria-pressed={displayMode === 'grid'} onClick={() => setDisplayMode('grid')} className={`flex min-h-10 items-center gap-1.5 rounded px-3 text-sm ${displayMode === 'grid' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover'}`}><LayoutGrid className="size-4" aria-hidden />卡片</button>
-          <button type="button" aria-pressed={displayMode === 'table'} onClick={() => setDisplayMode('table')} className={`flex min-h-10 items-center gap-1.5 rounded px-3 text-sm ${displayMode === 'table' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover'}`}><List className="size-4" aria-hidden />台账表</button>
+          <button type="button" aria-pressed={displayMode === 'grid'} onClick={() => changeDisplayMode('grid')} className={`flex min-h-11 items-center gap-1.5 rounded px-3 text-sm ${displayMode === 'grid' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover'}`}><LayoutGrid className="size-4" aria-hidden />卡片</button>
+          <button type="button" aria-pressed={displayMode === 'table'} onClick={() => changeDisplayMode('table')} className={`flex min-h-11 items-center gap-1.5 rounded px-3 text-sm ${displayMode === 'table' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover'}`}><List className="size-4" aria-hidden />台账表</button>
         </div>
       </div>
 
@@ -70,8 +93,8 @@ export default function OverviewPage() {
       {query.isPending && <Spinner />}
       {query.isError && <ErrorState message="图纸加载失败" onRetry={() => query.refetch()} />}
       {query.isSuccess && items.length === 0 && (
-        <EmptyState title={q ? '没有找到匹配的图纸' : '还没有图纸'}>
-          {!q && access.can('create') && (
+        <EmptyState title={q || ownerUserId !== undefined ? '没有找到匹配的图纸' : '还没有图纸'}>
+          {!q && ownerUserId === undefined && access.can('create') && (
             <Link to="/drawings/new">
               <Button>新建第一张图纸</Button>
             </Link>
@@ -79,7 +102,7 @@ export default function OverviewPage() {
         </EmptyState>
       )}
       {items.length > 0 && (
-        <DrawingCatalog items={items} mode={displayMode} onEdit={access.can('edit') ? d => { setSaved(false); setEditing(d) } : undefined} onDelete={access.can('delete') ? setDeleting : undefined} />
+        <DrawingCatalog overviewSearch={params.toString()} items={items} mode={displayMode} onEdit={access.can('edit') ? d => { setSaved(false); setEditing(d) } : undefined} onDelete={access.can('delete') ? setDeleting : undefined} />
       )}
       {query.hasNextPage && (
         <div className="mt-4 text-center">
