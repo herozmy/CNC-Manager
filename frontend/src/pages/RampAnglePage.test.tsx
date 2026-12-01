@@ -9,21 +9,18 @@ const mode = () => screen.getByLabelText('进刀方式')
 const angle = () => screen.queryByLabelText('计算角度')
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
-test('直线按槽内可用长度扣除刀径并拒绝过短行程', () => {
+test('默认螺旋内孔，圆形外轮廓通过螺旋外圆进入', () => {
   renderApp(<RampAnglePage />)
-  expect(mode()).toHaveValue('linear')
-  fill('槽内可用长度（mm）', '50')
-  fill('每刀下刀量（mm）', '2')
-  expect(angle()).not.toBeInTheDocument()
-  fill('刀具直径（mm）', '10')
-  expect(angle()).toHaveTextContent('2.8624°')
-  expect(screen.getByLabelText('刀心 XY 长度')).toHaveTextContent('40 mm')
-  fill('刀具直径（mm）', '50')
-  expect(angle()).not.toBeInTheDocument()
-  expect(screen.getByRole('alert')).toHaveTextContent('槽内可用长度必须大于刀具直径')
+  expect(mode()).toHaveValue('bore')
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+    '螺旋进刀 · 内孔', '螺旋进刀 · 外圆', '沿工件外轮廓下刀',
+  ])
+  fill('进刀方式', 'contour')
+  expect(screen.getByLabelText('外轮廓形状')).toHaveValue('rectangle')
+  expect(screen.getByLabelText('外轮廓形状').textContent).toBe('矩形异形')
 })
 
-test('矩形和圆形整圈按刀径偏置计算，异形使用实测整圈刀心周长', () => {
+test('矩形整圈按刀径偏置计算，异形使用实测整圈刀心周长', () => {
   renderApp(<RampAnglePage />)
   fill('进刀方式', 'contour')
   fill('刀具直径（mm）', '10')
@@ -32,14 +29,9 @@ test('矩形和圆形整圈按刀径偏置计算，异形使用实测整圈刀�
   fill('每圈下刀量（mm）', '2')
   expect(screen.getByLabelText('每圈 XY 长度')).toHaveTextContent('151.4159265 mm')
   expect(angle()).toHaveTextContent('0.7568°')
-  fill('外轮廓形状', 'circle')
-  expect(angle()).not.toBeInTheDocument()
-  fill('刀具直径（mm）', '10')
-  fill('工件外径（mm）', '20')
-  fill('每圈下刀量（mm）', '2')
-  expect(angle()).toHaveTextContent('1.2157°')
   expect(screen.queryByLabelText('进刀范围')).not.toBeInTheDocument()
   fill('外轮廓形状', 'irregular')
+  expect(angle()).not.toBeInTheDocument()
   fill('刀具直径（mm）', '10')
   fill('整圈刀心 XY 周长（mm）', '100')
   fill('每圈下刀量（mm）', '2')
