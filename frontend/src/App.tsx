@@ -27,6 +27,7 @@ const DrillingPage = lazy(() => import('./pages/DrillingPage'))
 const PolarDrillingPage = lazy(() => import('./pages/PolarDrillingPage'))
 const ArrayDrillingPage = lazy(() => import('./pages/ArrayDrillingPage'))
 const TappingPage = lazy(() => import('./pages/TappingPage'))
+const RampAnglePage = lazy(() => import('./pages/RampAnglePage'))
 const ToolsPage = lazy(() => import('./pages/ToolsPage'))
 const PreparationPage = lazy(() => import('./pages/PreparationPage'))
 const DrawingPreparationPage = lazy(() => import('./pages/PreparationPage').then(module => ({ default: module.DrawingPreparationPage })))
@@ -144,6 +145,7 @@ function Application() {
         <Route path="tools/gcode/grid-drilling" element={<ArrayDrillingPage key="grid" kind="grid" />} />
         <Route path="tools/gcode/polar-drilling" element={<PolarDrillingPage />} />
         <Route path="tools/tapping" element={<TappingPage />} />
+        <Route path="tools/ramp-angle" element={<RampAnglePage />} />
         <Route path="machines" element={<MachinesPage />} />
         <Route path="machines/:id" element={<MachinePage />} />
         <Route path="me" element={<MePage />} />

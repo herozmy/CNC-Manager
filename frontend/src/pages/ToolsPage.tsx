@@ -1,4 +1,4 @@
-import { Calculator, ChevronRight, ClipboardList, Code2 } from 'lucide-react'
+import { Calculator, ChevronRight, TrendingUp, ClipboardList, Code2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export default function ToolsPage() {
@@ -11,6 +11,11 @@ export default function ToolsPage() {
       <Link to="/tools/tapping" className="panel group flex min-w-0 items-start gap-4 p-4 transition-colors hover:border-accent active:bg-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-36 md:p-5">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><Calculator className="size-6" aria-hidden /></span>
         <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-ink">公制攻丝</span><span className="mt-2 block text-sm leading-6 text-muted">查询底孔与螺距，输入转速计算进给</span></span>
+        <ChevronRight className="size-5 shrink-0 self-center text-subtle group-hover:text-accent" aria-hidden />
+      </Link>
+      <Link to="/tools/ramp-angle" className="panel group flex min-w-0 items-start gap-4 p-4 transition-colors hover:border-accent active:bg-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-36 md:p-5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><TrendingUp className="size-6" aria-hidden /></span>
+        <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-ink">斜进刀角度</span><span className="mt-2 block text-sm leading-6 text-muted">计算直线、螺旋和沿外轮廓下刀的坡度角</span></span>
         <ChevronRight className="size-5 shrink-0 self-center text-subtle group-hover:text-accent" aria-hidden />
       </Link>
       <Link to="/tools/gcode" className="panel group flex min-w-0 items-start gap-4 p-4 transition-colors hover:border-accent active:bg-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-36 md:p-5">
