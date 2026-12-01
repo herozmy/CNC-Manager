@@ -244,6 +244,39 @@ test('断网保留草稿后，会话确认过期仍清除草稿并返回登录�
   expect(client.getQueryData(SESSION_KEY)).toEqual({ state: 'out' })
 })
 
+test.each([true, false])('准备单会话过期后按账号恢复（原账号 %s）', async (sameAccount) => {
+  let expired = false
+  let currentUser = user
+  mockApi((r) => {
+    if (r.path === '/auth/status') return { body: { setupRequired: false } }
+    if (r.path === '/auth/me') return expired ? { status: 401 } : { body: currentUser }
+    if (r.path === '/auth/login') {
+      expired = false
+      currentUser = sameAccount ? user : { ...user, id: 2, username: 'other' }
+      return { body: currentUser }
+    }
+  })
+  const { client } = renderApp(<App />, '/tools/preparation')
+  const u = userEvent.setup()
+  await u.type(await screen.findByLabelText('补充事项'), '待打印草稿')
+  const before = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(before)
+  expect(before.defaultPrevented).toBe(true)
+
+  expired = true
+  await returnToApp(client)
+  expect(await screen.findByText(/重新登录原账号以恢复加工准备单/)).toBeInTheDocument()
+  expect(client.getQueryData(['preparation-draft'])).toBeUndefined()
+  expect(screen.getByLabelText('用户名')).toHaveValue(user.username)
+  if (!sameAccount) {
+    await u.clear(screen.getByLabelText('用户名'))
+    await u.type(screen.getByLabelText('用户名'), 'other')
+  }
+  await u.type(screen.getByLabelText('密码'), 'password123')
+  await u.click(screen.getByRole('button', { name: '登录' }))
+  expect(await screen.findByLabelText('补充事项')).toHaveValue(sameAccount ? '待打印草稿' : '')
+})
+
 test('退出登录回到登录页', async () => {
   let out = false
   mockApi((r) => {

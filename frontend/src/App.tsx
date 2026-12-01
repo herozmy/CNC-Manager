@@ -1,16 +1,15 @@
 import { useSessionActivity } from './auth/useSessionActivity'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { QueryKey } from '@tanstack/react-query'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ApiError, FORBIDDEN_EVENT, UNAUTHORIZED_EVENT } from './api/client'
 import { authorizationKey, clearBusinessCache, SESSION_KEY, setSession, useSession } from './auth/session'
 import type { Session } from './auth/session'
 import { ErrorState, Spinner } from './components/ui/State'
 import { api } from './api'
-import AuditPage from './pages/AuditPage'
 import AppShell from './layout/AppShell'
 import AuthPage from './pages/AuthPage'
-import BackupPage from './pages/BackupPage'
 import DrawingPage from './pages/DrawingPage'
 import MePage from './pages/MePage'
 import AccountPage from './pages/AccountPage'
@@ -18,15 +17,19 @@ import MachinesPage from './pages/MachinesPage'
 import MachinePage from './pages/MachinePage'
 import NewDrawingPage from './pages/NewDrawingPage'
 import OverviewPage from './pages/OverviewPage'
-import ProgramPage from './pages/ProgramPage'
-import TappingPage from './pages/TappingPage'
-import ToolsPage from './pages/ToolsPage'
-import PreparationPage, { DrawingPreparationPage } from './pages/PreparationPage'
-import GCodePage from './pages/GCodePage'
-import DrillingPage from './pages/DrillingPage'
-import PolarDrillingPage from './pages/PolarDrillingPage'
-import ArrayDrillingPage from './pages/ArrayDrillingPage'
 import { ThemeProvider } from './layout/ThemeProvider'
+
+const ProgramPage = lazy(() => import('./pages/ProgramPage'))
+const AuditPage = lazy(() => import('./pages/AuditPage'))
+const BackupPage = lazy(() => import('./pages/BackupPage'))
+const GCodePage = lazy(() => import('./pages/GCodePage'))
+const DrillingPage = lazy(() => import('./pages/DrillingPage'))
+const PolarDrillingPage = lazy(() => import('./pages/PolarDrillingPage'))
+const ArrayDrillingPage = lazy(() => import('./pages/ArrayDrillingPage'))
+const TappingPage = lazy(() => import('./pages/TappingPage'))
+const ToolsPage = lazy(() => import('./pages/ToolsPage'))
+const PreparationPage = lazy(() => import('./pages/PreparationPage'))
+const DrawingPreparationPage = lazy(() => import('./pages/PreparationPage').then(module => ({ default: module.DrawingPreparationPage })))
 
 export default function App() {
   return <ThemeProvider><Application /></ThemeProvider>
@@ -35,14 +38,26 @@ export default function App() {
 function Application() {
   const qc = useQueryClient()
   const session = useSession()
-  useSessionActivity(session.data?.state === 'in' ? session.data.user.id : undefined)
+  const idleWarning = useSessionActivity(session.data?.state === 'in' ? session.data.user.id : undefined)
+  const expiredPreparation = useRef<{ account: string; username: string; drafts: [QueryKey, unknown][] } | null>(null)
   const location = useLocation()
   const [checking, setChecking] = useState(false)
   const [denied, setDenied] = useState<{ locationKey: string; authorization: string } | null>(null)
 
   // 任何接口返回 401（会话过期）都回到登录页
   useEffect(() => {
-    const onUnauthorized = () => { setDenied(null); setSession(qc, { state: 'out' }) }
+    const onUnauthorized = () => {
+      const current = qc.getQueryData<Session>(SESSION_KEY)
+      const drafts = qc.getQueriesData<{ dirty?: boolean }>({ queryKey: ['preparation-draft'] })
+        .filter(([, draft]) => draft?.dirty)
+      if (current?.state === 'in' && drafts.length) {
+        expiredPreparation.current = { account: authorizationKey(current), username: current.user.username, drafts }
+      }
+      setDenied(null)
+      setSession(qc, expiredPreparation.current
+        ? { state: 'out', notice: '登录已失效。请在此标签页重新登录原账号以恢复加工准备单。', username: expiredPreparation.current.username }
+        : { state: 'out' })
+    }
     let refreshing = false
     const onForbidden = () => {
       if (refreshing) return
@@ -68,10 +83,22 @@ function Application() {
     return () => { window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized); window.removeEventListener(FORBIDDEN_EVENT, onForbidden) }
   }, [qc, location.key])
 
+  useLayoutEffect(() => {
+    if (session.data?.state === 'setup') expiredPreparation.current = null
+    if (session.data?.state !== 'in' || !expiredPreparation.current) return
+    const { account, username, drafts } = expiredPreparation.current
+    expiredPreparation.current = null
+    if (account !== authorizationKey(session.data) || username !== session.data.user.username) return
+    qc.setQueryDefaults(['preparation-draft'], { gcTime: Infinity })
+    for (const [key, draft] of drafts) qc.setQueryData(key, draft)
+  }, [qc, session.data])
+
   // Inline tool drafts survive internal navigation; warn before losing the login's in-memory drafts.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (!qc.getQueriesData<{ dirty: boolean }>({ queryKey: ['version-tools-draft'] }).some(([, draft]) => draft?.dirty)) return
+      const hasDirtyDraft = ['version-tools-draft', 'preparation-draft'].some(prefix =>
+        qc.getQueriesData<{ dirty: boolean }>({ queryKey: [prefix] }).some(([, draft]) => draft?.dirty))
+      if (!hasDirtyDraft && !expiredPreparation.current) return
       e.preventDefault()
       e.returnValue = ''
     }
@@ -98,6 +125,10 @@ function Application() {
       <p>连接暂时中断，未提交内容仍保留在当前页面。请恢复网络后重试。</p>
       <button type="button" className="min-h-12 shrink-0 underline disabled:opacity-50" disabled={session.isFetching} onClick={() => void session.refetch()}>重新连接</button>
     </div>}
+    {idleWarning && qc.getQueriesData<{ dirty?: boolean }>({ queryKey: ['preparation-draft'] }).some(([, draft]) => draft?.dirty) &&
+      <p role="status" className="bg-warning-soft px-4 py-2 text-center text-sm text-warning">
+        已闲置约 25 分钟。默认会话闲置 30 分钟后到期，请打印或另存加工准备单。
+      </p>}
     <Routes key={authorizationKey(session.data)}>
       <Route element={<AppShell />}>
         <Route index element={<OverviewPage />} />

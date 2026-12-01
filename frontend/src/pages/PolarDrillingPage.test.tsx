@@ -107,7 +107,7 @@ test.each(['admin', 'editor'] as const)('%s由工具卡片逐级进入与返回�
   expect(screen.queryByLabelText('孔圆半径（mm）')).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /加工参数计算/ })).not.toBeInTheDocument()
   await u.click(screen.getByRole('link', { name: /^钻孔编程/ }))
-  expect(screen.getByLabelText('钻孔类型')).toHaveValue('polar-drilling')
+  expect(await screen.findByLabelText('钻孔类型')).toHaveValue('polar-drilling')
   expect(await screen.findByRole('heading', { name: '极坐标打孔' })).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: '加工助手' }).every(link => link.getAttribute('aria-current') === 'page')).toBe(true)
   await u.click(screen.getByRole('link', { name: '返回 G 代码编程' }))

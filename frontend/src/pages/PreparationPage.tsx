@@ -79,11 +79,11 @@ export default function PreparationPage({ scope = [], source = empty, crumb = bl
   const sheetDetails = scope.length ? [...details, '产品类型', '图纸版本', '程序版本'] : details
   const sheetColumns = scope.length ? [...columns.slice(0, 2), '刀补（mm）', ...columns.slice(2)] : columns
   const client = useQueryClient()
-  const { data: draft } = useQuery<Partial<Draft>>({ queryKey: key, queryFn: () => ({}), initialData: {}, staleTime: Infinity, gcTime: Infinity })
+  const { data: draft } = useQuery<Partial<Draft> & { dirty?: boolean }>({ queryKey: key, queryFn: () => ({}), initialData: {}, staleTime: Infinity, gcTime: Infinity })
   const fields = { ...source.fields, ...draft.fields }
   const tools = draft.tools ?? source.tools
   function update(change: Partial<Draft>) {
-    client.setQueryData(key, { ...draft, ...change })
+    client.setQueryData(key, { ...draft, ...change, dirty: true })
   }
   function fieldProps(label: string) {
     return { label, value: fields[label] ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => update({ fields: { ...draft.fields, [label]: e.target.value } }) }
@@ -92,7 +92,7 @@ export default function PreparationPage({ scope = [], source = empty, crumb = bl
     <Breadcrumbs items={[crumb, { label: '加工准备单' }]} />
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-semibold">加工准备单</h1>
-        <p className="mt-1 text-sm text-muted">草稿在当前登录页面内保留，刷新前请打印或另存为 PDF。</p></div>
+        <p className="mt-1 text-sm text-muted">草稿保留在此标签页。关闭或刷新前请打印或另存为 PDF。</p></div>
       <Button disabled={loading || !!error} onClick={() => window.print()}><Printer size={18} aria-hidden />打印准备单</Button>
     </header>
     {children}

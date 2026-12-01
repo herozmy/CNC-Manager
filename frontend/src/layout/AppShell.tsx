@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import { Spinner } from '../components/ui/State'
 import clsx from 'clsx'
 import { Calculator, FileCode2, FolderKanban, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, UserCircle2 } from 'lucide-react'
 import { useState } from 'react'
@@ -48,7 +50,7 @@ export default function AppShell() {
 
     <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
       {!(pathname === '/me/account' && access.admin) && <AccountToolbar className="h-12 px-4 md:px-6" />}
-      <div id="page-content" tabIndex={-1} className="min-w-0 outline-none"><Outlet /></div>
+      <div id="page-content" tabIndex={-1} className="min-w-0 outline-none"><Suspense fallback={<Spinner />}><Outlet /></Suspense></div>
     </div>
 
     <nav aria-label="主导航" className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-line bg-surface/95 px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
