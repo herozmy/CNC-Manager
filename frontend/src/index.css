@@ -27,7 +27,7 @@
   color-scheme: light;
   --ui-action: #924600;
   --ui-on-action: white;
-  --ui-canvas: #f8fafc;
+  --ui-canvas: #f2f4f7;
   --ui-surface: #ffffff;
   --ui-muted: #f1f5f9;
   --ui-hover: #e2e8f0;
@@ -36,8 +36,8 @@
   --ui-subtle: #64748b;
   --ui-line: #e2e8f0;
   --ui-line-strong: #cbd5e1;
-  --ui-accent: #894500;
-  --ui-accent-soft: #fbf1dd;
+  --ui-accent: #1d4ed8;
+  --ui-accent-soft: #e9efff;
   --ui-success: #047857;
   --ui-success-soft: #ecfdf5;
   --ui-warning: #92400e;
@@ -55,19 +55,19 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ui-action: #efb14c;
+  --ui-action: #f59e0b;
   --ui-on-action: #20190e;
-  --ui-canvas: #171819;
-  --ui-surface: #202122;
-  --ui-muted: #292a2b;
-  --ui-hover: #333436;
+  --ui-canvas: #0b0d11;
+  --ui-surface: #13161d;
+  --ui-muted: #191d26;
+  --ui-hover: #1e232e;
   --ui-ink: #f1f5f9;
   --ui-body: #cbd5e1;
   --ui-subtle: #94a3b8;
-  --ui-line: #393a3c;
-  --ui-line-strong: #555759;
-  --ui-accent: #f0bd65;
-  --ui-accent-soft: #393122;
+  --ui-line: #232936;
+  --ui-line-strong: #414b61;
+  --ui-accent: #60a5fa;
+  --ui-accent-soft: #19283d;
   --ui-success: #6ee7b7;
   --ui-success-soft: #0c2b27;
   --ui-warning: #fcd34d;
@@ -98,4 +98,9 @@
 .ledger-row:is(:hover, :focus-within) {
   background: var(--ui-accent-soft);
   box-shadow: inset 3px 0 var(--ui-accent);
+}
+
+.workspace-grid {
+  background-image: radial-gradient(var(--ui-line-strong) 0.85px, transparent 0.85px);
+  background-size: 20px 20px;
 }

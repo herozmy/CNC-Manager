@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -73,7 +73,7 @@ test('空程序号及 UTF-8 字节超长提交前拒绝，允许清空选填字�
   const u = await open()
   await u.clear(screen.getByLabelText('程序号'))
   await u.click(screen.getByRole('button', { name: '保存修改' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('请输入程序号')
+  expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('请输入程序号')
   await u.type(screen.getByLabelText('程序号'), 'O1234')
   fireEvent.change(screen.getByLabelText('程序名称'), { target: { value: '中'.repeat(34) } })
   fireEvent.change(screen.getByLabelText('备注'), { target: { value: '注'.repeat(667) } })
@@ -95,7 +95,7 @@ test.each([500])('保存失败 %i 保留输入，可重试', async (status) => {
   await u.clear(screen.getByLabelText('程序号'))
   await u.type(screen.getByLabelText('程序号'), 'O9999')
   await u.click(screen.getByRole('button', { name: '保存修改' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(status === 409 ? '程序号重复' : '保存失败')
+  expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(status === 409 ? '程序号重复' : '保存失败')
   expect(screen.getByLabelText('程序号')).toHaveValue('O9999')
   expect(screen.getByLabelText('备注')).toHaveValue('原备注')
   fail = false

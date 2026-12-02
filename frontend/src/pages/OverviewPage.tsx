@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { LayoutGrid, List, Search, X } from 'lucide-react'
+import { FileCode2, FolderKanban, Layers, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -35,7 +35,7 @@ export default function OverviewPage() {
       const saved = localStorage.getItem('cnc-drawing-view')
       if (saved === 'grid' || saved === 'table') return saved
     } catch { /* Storage can be disabled. */ }
-    return window.matchMedia?.('(min-width: 1024px)').matches ? 'table' : 'grid'
+    return 'grid'
   })
   function changeDisplayMode(mode: 'grid' | 'table') {
     setDisplayMode(mode)
@@ -66,11 +66,22 @@ export default function OverviewPage() {
           </div>
         </div>
         {access.can('create') && <Link to="/drawings/new" className="hidden min-h-12 items-center rounded-md bg-action px-5 text-sm font-semibold text-on-action hover:brightness-110 md:inline-flex">
-          新建图纸
+          <Plus className="mr-2 size-4" aria-hidden />新建图纸
         </Link>}
       </header>
 
-      <div className="sticky top-0 z-[5] mb-4 flex flex-wrap items-center gap-3 bg-canvas/95 py-2 backdrop-blur">
+      {query.isSuccess && <section aria-label="图纸统计" className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+        {[
+          { label: '匹配图纸', value: total, Icon: FolderKanban },
+          { label: '已列出图纸的工序', value: items.reduce((sum, drawing) => sum + drawing.operationCount, 0), Icon: Layers },
+          { label: '已列出图纸的程序', value: items.reduce((sum, drawing) => sum + drawing.programCount, 0), Icon: FileCode2 },
+          { label: '已列出且有程序的图纸', value: items.filter(drawing => drawing.programCount > 0).length, Icon: LayoutGrid },
+        ].map(({ label, value, Icon }) => <div key={label} className="panel flex items-start justify-between gap-1 p-3 sm:p-4">
+          <div><p className="text-xs text-muted">{label}</p><p className="mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl">{value}</p></div>
+          <span className="rounded-md border border-line bg-inset p-1.5 text-accent sm:p-2"><Icon className="size-4" aria-hidden /></span>
+        </div>)}
+      </section>}
+      <div className="sticky top-0 z-[5] mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/95 p-2 backdrop-blur">
         <label className="relative block min-w-0 flex-1 basis-64">
           <span className="sr-only">搜索图纸</span>
           <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-subtle" aria-hidden />

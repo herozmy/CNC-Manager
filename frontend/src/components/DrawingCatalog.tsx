@@ -42,13 +42,14 @@ export default function DrawingCatalog({ items, mode, overviewSearch, onEdit, on
     </table>
   </div>
 
-  return <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{items.map(d => <li key={d.id} className="min-w-0">
-    <article className="relative flex h-full flex-col rounded-lg border border-line bg-surface hover:border-accent">
-      <Link to={`/drawings/${d.id}`} state={{ overviewSearch }} className="min-w-0 flex-1 rounded-l-lg p-4 focus-visible:outline-2 focus-visible:outline-accent active:bg-hover">
-        <div className="flex items-start pr-10"><p className="min-w-0 break-all font-mono text-lg font-semibold text-ink">{d.drawingNo}</p></div>
-        <p className="mt-3 break-words text-sm font-semibold">类型：{d.name || '未分类'}</p>
+  return <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">{items.map(d => <li key={d.id} className="min-w-0">
+    <article className="relative flex h-full flex-col rounded-xl border border-line bg-surface hover:border-line-strong">
+      <Link to={`/drawings/${d.id}`} state={{ overviewSearch }} className="min-w-0 flex-1 rounded-xl p-4 focus-visible:outline-2 focus-visible:outline-accent active:bg-hover">
+        <div className="flex flex-wrap items-center gap-2 pr-10"><p className="min-w-0 break-all font-mono text-sm font-semibold text-accent">{d.drawingNo}</p>{d.drawingVersion && <span className="rounded border border-line bg-inset px-1.5 font-mono text-xs text-muted">{d.drawingVersion}</span>}</div>
+        <p className="mt-2 break-words text-base font-semibold">类型：{d.name || '未分类'}</p>
         {d.ownerName && <p className="mt-2 text-xs text-muted">所属账号：{d.ownerName}</p>}
-        {d.material && <p className="mt-1 break-words text-sm text-muted">{d.material}</p>}
+        {(d.material || d.customer) && <p className="mt-1 break-words text-sm text-muted">{[d.material, d.customer].filter(Boolean).join(' · ')}</p>}
+        {d.remark && <p className="mt-3 line-clamp-2 rounded-md border border-line bg-inset px-3 py-2 text-xs text-body">{d.remark}</p>}
         <p className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-xs text-muted"><Layers className="size-4 shrink-0" aria-hidden />{d.operationCount} 道工序 · {d.programCount} 个程序<span className="ml-auto">{relativeTime(d.updatedAt)}</span><ChevronRight className="size-4 text-accent" aria-hidden /></p>
       </Link>
       {(onEdit || onDelete) && <div className="absolute right-1 top-1"><Actions drawing={d} onEdit={onEdit} onDelete={onDelete} /></div>}

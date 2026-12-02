@@ -60,7 +60,7 @@ test.each(['admin', 'editor'] as const)('%s可直接访问助手，导航选中�
   for (const name of ['主导航', '桌面导航']) {
     const nav = within(screen.getByRole('navigation', { name }))
     expect(nav.getByRole('link', { name: '加工助手' })).toHaveAttribute('aria-current', 'page')
-    expect(nav.getByRole('link', { name: '总览' })).not.toHaveAttribute('aria-current')
+    expect(nav.getByRole('link', { name: name === '桌面导航' ? '图纸总览' : '总览' })).not.toHaveAttribute('aria-current')
     expect(nav.getByRole('link', { name: '高级管理' })).not.toHaveAttribute('aria-current')
   }
   expect(calls.every(r => r.method === 'GET' && ['/auth/status', '/auth/me', '/meta'].includes(r.path))).toBe(true)

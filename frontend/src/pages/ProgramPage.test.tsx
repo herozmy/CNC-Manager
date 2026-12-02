@@ -34,7 +34,8 @@ test('默认收起版本详情，下拉选择只显示所选版本，浏览历�
   renderApp(view(), URL)
   const u = userEvent.setup()
   expect(await screen.findByRole('heading', { name: 'O1234' })).toBeInTheDocument()
-  expect(screen.getByText('D-1001 · 10# 粗车')).toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: '切换程序' })).not.toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '工序与装夹' })).getByText('10# 粗车')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '下载当前版本' })).toHaveAttribute('href', '/api/versions/5/download')
   const select = screen.getByRole('combobox', { name: '选择 NC 程序版本' })
   expect(select).toHaveValue('')
@@ -50,6 +51,7 @@ test('默认收起版本详情，下拉选择只显示所选版本，浏览历�
   expect(screen.queryByRole('link', { name: '下载 V2' })).not.toBeInTheDocument()
 
   await u.selectOptions(select, '4')
+  expect(screen.getByText('正在查看 V2')).toBeInTheDocument()
   expect(screen.getAllByRole('region', { name: /版本详情/ })).toHaveLength(1)
   expect(screen.queryByText('调整进给')).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: '下载 V3' })).not.toBeInTheDocument()
@@ -69,7 +71,7 @@ test('没有版本时的空状态，且没有下载入口', async () => {
   expect(await screen.findByText('还没有版本')).toBeInTheDocument()
   expect(screen.getByText('还没有 NC 文件')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: '下载当前版本' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: '选择 NC 程序版本' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '查看 / 编辑当前版本' })).not.toBeInTheDocument()
 })
 
@@ -99,7 +101,7 @@ test('上传新版本：以 multipart 提交文件与说明，并展示识别出
   expect(screen.getByText('识别到 2 把刀：T01/D01、T05')).toBeInTheDocument()
   expect(screen.getByText(/跳过了 1 处备刀调用/)).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue('6')
+  expect(screen.getByRole('combobox', { name: '选择 NC 程序版本' })).toHaveValue('6')
   expect(screen.getByRole('region', { name: 'V4 版本详情' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '查看 / 编辑当前版本' })).toHaveTextContent('V4')
 
@@ -133,7 +135,7 @@ test('回滚：设为当前需确认，确认后提交并刷新', async () => {
   })
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.selectOptions(await screen.findByRole('combobox'), '4')
+  await u.selectOptions(await screen.findByRole('combobox', { name: '选择 NC 程序版本' }), '4')
   await u.click(screen.getByRole('button', { name: '将 V2 设为当前' }))
   expect(screen.getByText(/确定将 V2 设为当前版本吗/)).toBeInTheDocument()
   expect(calls.some((c) => c.method === 'PUT')).toBe(false)
@@ -142,12 +144,12 @@ test('回滚：设为当前需确认，确认后提交并刷新', async () => {
   await waitFor(() => expect(screen.getByRole('link', { name: '下载当前版本' })).toHaveAttribute('href', '/api/versions/4/download'))
   expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ versionId: 4 })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue('4')
+  expect(screen.getByRole('combobox', { name: '选择 NC 程序版本' })).toHaveValue('4')
   expect(screen.getByRole('option', { name: 'V2（当前） · O1234.nc' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '将 V2 设为当前' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: '查看 / 编辑当前版本' })).toHaveTextContent('V2')
   await u.click(screen.getByRole('button', { name: '查看 / 编辑当前版本' }))
-  expect(await screen.findByRole('dialog', { name: 'NC 内容 · V2' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'NC 内容 · O1234 · V2' })).toBeInTheDocument()
   expect(await screen.findByLabelText('NC 程序内容')).toHaveValue('O1234\n(V2)\nM30')
 })
 
@@ -164,16 +166,16 @@ test('取消设为当前不写入；失败保留所选版本并支持重试', as
   })
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.selectOptions(await screen.findByRole('combobox'), '4')
+  await u.selectOptions(await screen.findByRole('combobox', { name: '选择 NC 程序版本' }), '4')
   await u.click(screen.getByRole('button', { name: '将 V2 设为当前' }))
   await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }))
   expect(calls.some((c) => c.method === 'PUT')).toBe(false)
-  expect(screen.getByRole('combobox')).toHaveValue('4')
+  expect(screen.getByRole('combobox', { name: '选择 NC 程序版本' })).toHaveValue('4')
 
   await u.click(screen.getByRole('button', { name: '将 V2 设为当前' }))
   await u.click(screen.getByRole('button', { name: '确认切换' }))
   expect(await screen.findByText(/切换失败，请重试/)).toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue('4')
+  expect(screen.getByRole('combobox', { name: '选择 NC 程序版本' })).toHaveValue('4')
   expect(screen.getByRole('link', { name: '下载当前版本' })).toHaveAttribute('href', '/api/versions/5/download')
   fail = false
   await u.click(screen.getByRole('button', { name: '确认切换' }))
@@ -203,9 +205,9 @@ test('从历史版本打开 NC 查看入口，读取选中的版本', async () =
   server([version({ id: 4, versionNo: 2, isCurrent: false })], (r) => r.path === '/versions/4/content' ? { body: { versionId: 4, programId: 1, versionNo: 2, fileName: 'old.nc', encoding: 'utf-8', content: 'O1234\nM30', lineCount: 2, sizeBytes: 10, isCurrent: false } } : undefined)
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.selectOptions(await screen.findByRole('combobox'), '4')
-  await u.click(screen.getByRole('button', { name: '查看 V2 内容' }))
-  expect(await screen.findByRole('dialog', { name: 'NC 内容 · V2' })).toBeInTheDocument()
+  await u.selectOptions(await screen.findByRole('combobox', { name: '选择 NC 程序版本' }), '4')
+  await u.click(screen.getByRole('button', { name: '查看 / 编辑 NC · V2' }))
+  expect(await screen.findByRole('dialog', { name: 'NC 内容 · O1234 · V2' })).toBeInTheDocument()
   expect(screen.getByLabelText('NC 程序内容')).toHaveValue('O1234\nM30')
   expect(screen.getByLabelText('NC 程序内容')).toHaveAttribute('readonly')
 })
@@ -217,9 +219,9 @@ test('历史详情收起或选中其他版本时，当前版本仍可直接查�
   renderApp(view(), URL)
   const u = userEvent.setup()
   await u.click(await screen.findByRole('button', { name: '查看 / 编辑当前版本' }))
-  expect(await screen.findByRole('dialog', { name: 'NC 内容 · V3' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'NC 内容 · O1234 · V3' })).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: '关闭' }))
-  await u.selectOptions(screen.getByRole('combobox'), '4')
+  await u.selectOptions(screen.getByRole('combobox', { name: '选择 NC 程序版本' }), '4')
   await u.click(screen.getByRole('button', { name: '查看 / 编辑当前版本' }))
   expect(await screen.findByLabelText('NC 程序内容')).toHaveValue('O1234\n(V3)\nM30')
   await u.click(screen.getByRole('button', { name: '编辑内容' }))
@@ -243,21 +245,20 @@ test.each([false, true])('保存后显示对应版本的操作区（覆盖=%s）
   })
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.selectOptions(await screen.findByRole('combobox'), '4')
-  await u.click(screen.getByRole('button', { name: '查看 V2 内容' }))
+  await u.selectOptions(await screen.findByRole('combobox', { name: '选择 NC 程序版本' }), '4')
+  await u.click(screen.getByRole('button', { name: '查看 / 编辑 NC · V2' }))
   await u.click(await screen.findByRole('button', { name: '编辑内容' }))
   await u.clear(screen.getByLabelText('NC 程序内容'))
   await u.type(screen.getByLabelText('NC 程序内容'), content)
   await u.click(screen.getByRole('button', { name: overwrite ? '覆盖此版本' : '另存新版本' }))
   if (overwrite) await u.click(screen.getByRole('button', { name: '确认覆盖' }))
   expect(await screen.findByText(`已保存 V${savedVersion.versionNo}`)).toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue(String(savedVersion.id))
-  expect(screen.getByRole('button', { name: `查看 V${savedVersion.versionNo} 内容` })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: '选择 NC 程序版本' })).toHaveValue(String(savedVersion.id))
   expect(screen.getByRole('button', { name: '查看 / 编辑当前版本' })).toHaveTextContent(overwrite ? 'V3' : 'V4')
   expect(screen.getByRole('link', { name: '下载当前版本' })).toHaveAttribute('href', `/api/versions/${overwrite ? 5 : 6}/download`)
 })
 
-test('刀具表直接显示，选择历史版本后切换表格并保留各版本草稿', async () => {
+test('刀具表随所选版本切换并保留各版本草稿', async () => {
   const calls = server([version(), version({ id: 4, versionNo: 2, isCurrent: false })])
   renderApp(view(), URL)
   const u = userEvent.setup()
@@ -278,7 +279,7 @@ test('刀具表直接显示，选择历史版本后切换表格并保留各版�
   expect(calls.some((r) => r.method !== 'GET')).toBe(false)
 })
 
-test('工作台显式加载所选 NC 预览，浏览历史和复制失败都不修改版本', async () => {
+test('NC 弹窗加载所选版本，复制失败可重试且不修改版本', async () => {
   const calls = server([version(), version({ id: 4, versionNo: 2, isCurrent: false })], r => {
     if (r.path === '/versions/5/content' || r.path === '/versions/4/content') {
       const old = r.path.includes('/4/')
@@ -287,26 +288,27 @@ test('工作台显式加载所选 NC 预览，浏览历史和复制失败都不�
   })
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.click(await screen.findByRole('button', { name: '加载 NC 预览' }))
-  expect(await screen.findByLabelText('NC 程序预览')).toHaveValue('O1234\n(V3)\nM30')
-  expect(screen.getByLabelText('NC 程序预览')).toHaveAttribute('readonly')
+  await u.click(await screen.findByRole('button', { name: '查看 / 编辑当前版本' }))
+  expect(await screen.findByLabelText('NC 程序内容')).toHaveValue('O1234\n(V3)\nM30')
+  expect(screen.getByLabelText('NC 程序内容')).toHaveAttribute('readonly')
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'))
   await u.click(screen.getByRole('button', { name: '复制程序' }))
   expect(await screen.findByText('复制失败，请选择代码后手动复制')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: '复制程序' }))
   expect(await screen.findByText('已复制程序')).toBeInTheDocument()
+  await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭' }))
   await u.click(screen.getByRole('button', { name: '浏览 V2' }))
   expect(screen.getByLabelText('选择 NC 程序版本')).toHaveValue('4')
-  expect(screen.getByText('正在浏览历史版本 · V2 · UTF-8')).toBeInTheDocument()
-  expect(screen.queryByLabelText('NC 程序预览')).not.toBeInTheDocument()
-  await u.click(screen.getByRole('button', { name: '加载 NC 预览' }))
-  expect(await screen.findByLabelText('NC 程序预览')).toHaveValue('O1234\n(V2)\nM30')
-  expect(screen.getByRole('link', { name: '下载当前版本' })).toHaveAttribute('href', '/api/versions/5/download')
+  expect(screen.getByText('正在查看 V2')).toBeInTheDocument()
+  expect(screen.queryByLabelText('NC 程序内容')).not.toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: '查看 / 编辑 NC · V2' }))
+  expect(await screen.findByLabelText('NC 程序内容')).toHaveValue('O1234\n(V2)\nM30')
+  expect(within(screen.getByRole('dialog')).getByRole('link', { name: '下载 V2' })).toHaveAttribute('href', '/api/versions/4/download')
   expect(calls.some(r => r.method !== 'GET')).toBe(false)
   vi.restoreAllMocks()
 })
 
-test('刀具草稿在工作台标签间保留，差异视图使用真实版本接口', async () => {
+test('刀具表和真实版本对比同屏，比较方向切换保留刀具草稿', async () => {
   const calls = server([version(), version({ id: 4, versionNo: 2, isCurrent: false })], r => {
     if (r.path.startsWith('/versions/4/diff?')) return { body: { leftVersionNo: 2, rightVersionNo: 3, identical: false, truncated: false, totalLines: 1, totalChanges: 1, lines: [{ type: 'change', leftNo: 2, rightNo: 2, leftText: 'G01 F1650', rightText: 'G01 F950' }] } }
   })
@@ -315,21 +317,17 @@ test('刀具草稿在工作台标签间保留，差异视图使用真实版本�
   await u.click(await screen.findByRole('button', { name: '手动添加' }))
   await u.type(screen.getByLabelText('刀具号'), 'T08')
   await u.type(screen.getByLabelText('刀具名称'), '未保存的精镗刀')
-  await u.click(screen.getByRole('tab', { name: '版本差异' }))
   const table = await screen.findByRole('table', { name: '版本差异' })
   expect(table).toHaveTextContent('G01 F1650')
   expect(table).toHaveTextContent('G01 F950')
   expect(calls.some(r => r.path.startsWith('/versions/4/diff?with=5'))).toBe(true)
-  await u.click(screen.getByRole('tab', { name: '版本刀具表' }))
+  await u.click(screen.getByRole('button', { name: '交换方向' }))
   expect(screen.getByLabelText('刀具号')).toHaveValue('T08')
   expect(screen.getByLabelText('刀具名称')).toHaveValue('未保存的精镗刀')
-  await u.keyboard('{ArrowLeft}')
-  expect(screen.getByRole('tab', { name: 'NC 代码' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByLabelText('刀具号')).toHaveValue('T08')
   expect(calls.some(r => r.method !== 'GET')).toBe(false)
 })
 
-test('NC 预览加载失败可重试，并保留版本与刀具操作入口', async () => {
+test('NC 内容加载失败可重试，并保留版本与刀具操作入口', async () => {
   let fail = true
   server([version()], r => r.path === '/versions/5/content' ? fail
     ? { status: 500, body: { error: '暂时不可用' } }
@@ -337,11 +335,29 @@ test('NC 预览加载失败可重试，并保留版本与刀具操作入口', as
     : undefined)
   renderApp(view(), URL)
   const u = userEvent.setup()
-  await u.click(await screen.findByRole('button', { name: '加载 NC 预览' }))
-  await screen.findByText('NC 预览加载失败')
-  expect(screen.getByRole('tab', { name: '版本差异' })).toBeDisabled()
+  await u.click(await screen.findByRole('button', { name: '查看 / 编辑当前版本' }))
+  await screen.findByText('NC 内容加载失败')
+  expect(screen.queryByRole('region', { name: '版本对比' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: '查看 / 编辑当前版本' })).toBeInTheDocument()
   fail = false
   await u.click(screen.getByRole('button', { name: '重试' }))
-  expect(await screen.findByLabelText('NC 程序预览')).toHaveValue('O1234\nM30')
+  expect(await screen.findByLabelText('NC 程序内容')).toHaveValue('O1234\nM30')
+})
+
+test('多程序在程序号旁切换，保留工序信息并更新当前程序', async () => {
+  server([version()], (r) => {
+    if (r.path === '/drawings/1/detail') return { body: detail([operation({
+      programs: [program(), program({ id: 2, programNo: 'O2345' })],
+    })]) }
+    if (r.path === '/programs/2/versions') return { body: [] }
+  })
+  renderApp(view(), URL)
+  const u = userEvent.setup()
+  const switcher = await screen.findByRole('combobox', { name: '切换程序' })
+  expect(within(switcher).getByRole('option', { name: 'O1234 · 当前' })).toHaveProperty('selected', true)
+  await u.selectOptions(switcher, '2')
+  expect(await screen.findByRole('heading', { name: 'O2345' })).toBeInTheDocument()
+  expect(within(screen.getByRole('combobox', { name: '切换程序' })).getByRole('option', { name: 'O2345 · 当前' })).toHaveProperty('selected', true)
+  expect(screen.getByRole('region', { name: '工序与装夹' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: '同工序程序' })).not.toBeInTheDocument()
 })

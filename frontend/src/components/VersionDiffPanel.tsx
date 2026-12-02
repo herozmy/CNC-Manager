@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { api } from '../api'
 import { Button } from './ui/Button'
-import { Sheet } from './ui/Sheet'
 import { ErrorState, Spinner } from './ui/State'
 
 function Row({ label, no, text, same, added }: { label: string; no: string | number; text: string; same?: boolean; added?: boolean }) {
@@ -12,7 +11,7 @@ function Row({ label, no, text, same, added }: { label: string; no: string | num
   </tr>
 }
 
-export function VersionDiffPanel({ programId, versionId }: { programId: number; versionId: number }) {
+export default function VersionDiffPanel({ programId, versionId }: { programId: number; versionId: number }) {
   const versions = useQuery({ queryKey: ['versions', programId], queryFn: () => api.listVersions(programId), retry: false })
   const [leftId, setLeftId] = useState<number | null>(null)
   const [rightId, setRightId] = useState(versionId)
@@ -67,8 +66,4 @@ export function VersionDiffPanel({ programId, versionId }: { programId: number; 
         </>}
       </>}
     </div>
-}
-
-export default function VersionDiffSheet({ programId, versionId, onClose }: { programId: number; versionId: number; onClose: () => void }) {
-  return <Sheet open wide title="版本对比" onClose={onClose}><VersionDiffPanel programId={programId} versionId={versionId} /></Sheet>
 }

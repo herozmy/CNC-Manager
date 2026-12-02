@@ -1,3 +1,4 @@
+import { Copy, Download } from 'lucide-react'
 import { useBlocker } from 'react-router-dom'
 import { useAccess } from '../auth/permissions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +17,7 @@ const NCCodeEditor = lazy(() => import('./NCCodeEditor'))
 
 interface Props {
   versionId: number
+  programNo?: string
   drawingId: number
   programId: number
   onClose: () => void
@@ -30,18 +32,19 @@ export default function NCEditorSheet(props: Props) {
     if (latest.error) throw latest.error
     setEpoch((n) => n + 1)
   }} />
-  return <Sheet open title="NC 内容" onClose={props.onClose}>
+  return <Sheet open wide fullScreenMobile title="NC 内容" onClose={props.onClose}>
     {query.isPending ? <Spinner /> : <ErrorState message="NC 内容加载失败" onRetry={() => void query.refetch()} />}
   </Sheet>
 }
 
-function Editor({ initial: loaded, drawingId, programId, onClose, onSaved, onReload }: Props & { initial: VersionContent; onReload: () => Promise<void> }) {
+function Editor({ initial: loaded, programNo, drawingId, programId, onClose, onSaved, onReload }: Props & { initial: VersionContent; onReload: () => Promise<void> }) {
   const access = useAccess()
   // 固定本次打开的内容和校验值，后台刷新不能改变草稿的覆盖依据。
   const [initial] = useState(loaded)
   const qc = useQueryClient()
   const editor = useRef<NCCodeEditorHandle>(null)
   const [editing, setEditing] = useState(false)
+  const [copyMessage, setCopyMessage] = useState('')
   const [contentDirty, setContentDirty] = useState(false)
   const [note, setNote] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -91,18 +94,38 @@ function Editor({ initial: loaded, drawingId, programId, onClose, onSaved, onRel
     if (dirty) setConfirm('discard')
     else onClose()
   }
-  return <Sheet open wide title={`NC 内容 · V${initial.versionNo}`} onClose={close}>
+  const title = ['NC 内容', programNo, `V${initial.versionNo}`].filter(Boolean).join(' · ')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(editor.current?.getValue() ?? initial.content)
+      setCopyMessage('已复制程序')
+    } catch {
+      setCopyMessage('复制失败，请选择代码后手动复制')
+    }
+  }
+  return <Sheet open wide fullScreenMobile title={title} onClose={close}>
     <div className="space-y-4">
-      <p className="break-all text-sm text-muted">{initial.fileName} · {initial.encoding.toUpperCase()} · {formatBytes(initial.sizeBytes)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 space-y-1 text-sm text-muted">
+          <p className="break-all">{initial.fileName} · {initial.encoding.toUpperCase()} · {formatBytes(initial.sizeBytes)}</p>
+          <p>{initial.isCurrent ? '当前版本' : '历史版本'}{dirty && <span className="ml-2 rounded bg-warning-soft px-2 py-1 font-medium text-warning">未保存</span>}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {access.can('edit') && !editing && <Button onClick={() => { setEditing(true); editor.current?.focus() }}>编辑内容</Button>}
+          {access.can('download') && <>
+            <Button variant="secondary" onClick={() => void copy()}><Copy className="size-4" aria-hidden />复制程序</Button>
+            <a href={api.downloadUrl(initial.versionId)} download className="inline-flex min-h-12 items-center gap-2 rounded-md border border-line-strong px-3 text-sm font-semibold hover:bg-hover">
+              <Download className="size-4" aria-hidden />{dirty ? '下载已保存的' : '下载 '}V{initial.versionNo}
+            </a>
+          </>}
+        </div>
+      </div>
+      {copyMessage && <p role="status" className="text-sm text-muted">{copyMessage}</p>}
       <Suspense fallback={<Spinner />}><NCCodeEditor ref={editor} initialValue={initial.content} readOnly={!access.can('edit') || !editing || save.isPending || reload.isPending} onDirtyChange={setContentDirty} /></Suspense>
-      {access.can('edit') && (!editing ? <Button onClick={() => setEditing(true)}>编辑内容</Button> : <>
+      {access.can('edit') && editing && <>
         <Field label="变更说明（另存新版本时生效）" value={note} disabled={save.isPending || reload.isPending} onChange={(e) => setNote(e.target.value)} />
         <p className="text-sm text-muted">另存的新版本会自动设为当前版本。保存时沿用原文件名与编码。</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button disabled={!dirty || save.isPending || reload.isPending || !!confirm} onClick={() => save.mutate(false)}>另存新版本</Button>
-          <Button variant="secondary" disabled={!contentDirty || save.isPending || reload.isPending || !!confirm || conflict} onClick={() => setConfirm('overwrite')}>覆盖此版本</Button>
-        </div>
-      </>)}
+      </>}
       {save.isPending && <p role="status">正在保存…</p>}
       {save.isError && <p role="alert" className="text-danger">保存失败：{save.error.message}</p>}
       {conflict && <div className="space-y-2 rounded-md bg-warning-soft p-3 text-sm">
@@ -116,6 +139,11 @@ function Editor({ initial: loaded, drawingId, programId, onClose, onSaved, onRel
           <Button variant="secondary" disabled={save.isPending || reload.isPending} onClick={keepEditing}>继续编辑</Button>
           <Button variant="danger" loading={save.isPending || reload.isPending} onClick={() => confirm === 'discard' ? discard() : confirm === 'reload' ? reload.mutate() : save.mutate(true)}>{confirm === 'discard' ? '放弃修改' : confirm === 'reload' ? '放弃并载入' : '确认覆盖'}</Button>
         </div>
+      </div>}
+      {access.can('edit') && editing && <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-line bg-surface py-2">
+        <Button variant="secondary" disabled={save.isPending || reload.isPending} onClick={close}>取消</Button>
+        <Button variant="secondary" disabled={!contentDirty || save.isPending || reload.isPending || !!confirm || conflict} onClick={() => setConfirm('overwrite')}>覆盖此版本</Button>
+        <Button disabled={!dirty || save.isPending || reload.isPending || !!confirm} onClick={() => save.mutate(false)}>另存新版本</Button>
       </div>}
     </div>
   </Sheet>

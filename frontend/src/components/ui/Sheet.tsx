@@ -10,10 +10,11 @@ interface SheetProps {
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  fullScreenMobile?: boolean
 }
 
 /** 手机上从底部滑出、宽屏居中的弹层。Esc / 点遮罩关闭，打开时锁定背景滚动。 */
-export function Sheet({ open, title, onClose, children, wide = false }: SheetProps) {
+export function Sheet({ open, title, onClose, children, wide = false, fullScreenMobile = false }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = dialogRef.current
@@ -55,11 +56,11 @@ export function Sheet({ open, title, onClose, children, wide = false }: SheetPro
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl ${wide ? 'md:max-w-5xl' : 'md:max-w-lg'} md:rounded-3xl`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl ${fullScreenMobile ? 'max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:pt-[max(1.25rem,env(safe-area-inset-top))]' : ''} ${wide ? 'md:max-w-5xl' : 'md:max-w-lg'} md:rounded-3xl`}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="关闭" className="flex size-12 items-center justify-center rounded-md hover:bg-inset">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="min-w-0 break-words text-xl font-bold">{title}</h2>
+          <button onClick={onClose} aria-label="关闭" className="flex size-12 shrink-0 items-center justify-center rounded-md hover:bg-inset">
             <X className="size-6" aria-hidden />
           </button>
         </div>

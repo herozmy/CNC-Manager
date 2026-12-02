@@ -18,7 +18,8 @@ test('显示图纸卡片、数量统计与相对时间', async () => {
   expect(screen.getByRole('button', { name: '更多操作 D-1' })).toBeInTheDocument()
   expect(screen.getByText('类型：壳体')).toBeInTheDocument()
   expect(screen.getByText('类型：未分类')).toBeInTheDocument()
-  expect(screen.queryByText(/客户A|版本 B/)).not.toBeInTheDocument()
+  expect(screen.getByText('6061 · 客户A')).toBeInTheDocument()
+  expect(screen.getAllByText('B').length).toBeGreaterThan(0)
 })
 
 test('总览直接编辑选中的图纸，回填信息并刷新卡片，不进入详情页', async () => {
