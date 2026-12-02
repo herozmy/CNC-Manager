@@ -23,6 +23,7 @@ const ProgramPage = lazy(() => import('./pages/ProgramPage'))
 const AuditPage = lazy(() => import('./pages/AuditPage'))
 const BackupPage = lazy(() => import('./pages/BackupPage'))
 const GCodePage = lazy(() => import('./pages/GCodePage'))
+const FacingPage = lazy(() => import('./pages/FacingPage'))
 const DrillingPage = lazy(() => import('./pages/DrillingPage'))
 const PolarDrillingPage = lazy(() => import('./pages/PolarDrillingPage'))
 const ArrayDrillingPage = lazy(() => import('./pages/ArrayDrillingPage'))
@@ -140,6 +141,7 @@ function Application() {
         <Route path="tools" element={<ToolsPage />} />
         <Route path="tools/preparation" element={<PreparationPage />} />
         <Route path="tools/gcode" element={<GCodePage />} />
+        <Route path="tools/gcode/facing" element={<FacingPage />} />
         <Route path="tools/gcode/drilling" element={<DrillingPage />} />
         <Route path="tools/gcode/line-drilling" element={<ArrayDrillingPage key="line" kind="line" />} />
         <Route path="tools/gcode/grid-drilling" element={<ArrayDrillingPage key="grid" kind="grid" />} />

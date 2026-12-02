@@ -9,6 +9,10 @@ export default function GCodePage() {
         <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><CircleDot className="size-6" aria-hidden /></span>
         <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-ink">钻孔编程</span><span className="mt-2 block text-sm leading-6 text-muted">选择极坐标、直线等距或矩形阵列钻孔</span></span><ChevronRight className="size-5 shrink-0 self-center text-subtle group-hover:text-accent" aria-hidden />
       </Link>
+      <Link to="/tools/gcode/facing" className="panel group flex min-w-0 items-start gap-4 p-4 transition-colors hover:border-accent active:bg-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-36 md:p-5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><CircleDot className="size-6" aria-hidden /></span>
+        <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-ink">快速铣面</span><span className="mt-2 block text-sm leading-6 text-muted">单刀直走或矩形往复，支持分层</span></span><ChevronRight className="size-5 shrink-0 self-center text-subtle group-hover:text-accent" aria-hidden />
+      </Link>
     </div>
   </main>
 }
