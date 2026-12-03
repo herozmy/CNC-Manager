@@ -279,7 +279,7 @@ docker compose up -d --no-deps cnc-manager
 
 ### iPhone 客户端
 
-IPA 独立维护 `0.x.y` 版本，App 与内嵌离线服务统一使用 `ios/VERSION`。构建生成 `CNC-Manager-ios-v<版本号>.ipa` 和 `SHA256SUMS`，对应源码标签为 `IPA-v<版本号>`；Linux 继续使用自己的版本号。
+IPA 独立维护 `0.x.y` 版本，App 与内嵌离线服务统一使用 `ios/VERSION`。构建生成 `CNC-Manager-ios-v<版本号>.ipa` 和 `SHA256SUMS`，iOS 独立源码基线标签为 `ipa`，与 Linux 的 `v2` 标签分开维护；两端分别使用自己的版本号。
 
 在 GitHub Release 下载未签名的 IPA，用 OneDuo 签名后安装到 iOS 17 或更新版本的 iPhone。首次打开可选择本机离线、局域网 HTTP 或远程 HTTPS。离线数据保存在手机中，服务器数据保存在对应服务器，各连接独立使用。在「高级管理 → 切换连接」选择其他连接。覆盖安装时沿用原签名和应用标识，以保留本机数据。
 
