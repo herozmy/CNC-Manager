@@ -16,9 +16,6 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
-
-	// 纯 Go SQLite 驱动，无需 cgo，可 CGO_ENABLED=0 编出静态单文件。
-	_ "modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
@@ -34,11 +31,8 @@ func Open(dbPath string) (*sqlx.DB, error) {
 	}
 	pathURL := url.URL{Path: filepath.ToSlash(dbPath)}
 	dsn := "file:" + pathURL.EscapedPath() +
-		"?_pragma=journal_mode(WAL)" +
-		"&_pragma=busy_timeout(5000)" +
-		"&_pragma=foreign_keys(1)" +
-		"&_pragma=synchronous(NORMAL)"
-	db, err := sqlx.Connect("sqlite", dsn)
+		connectionOptions
+	db, err := sqlx.Connect(driverName, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)
 	}

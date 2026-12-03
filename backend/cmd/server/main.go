@@ -16,13 +16,9 @@ import (
 	"time"
 
 	"cnc-manager/internal/config"
-	"cnc-manager/internal/datalock"
-	"cnc-manager/internal/httpapi"
-	"cnc-manager/internal/ncstore"
+	"cnc-manager/internal/instance"
 	"cnc-manager/internal/recovery"
 	"cnc-manager/internal/repo"
-	"cnc-manager/internal/store"
-	"cnc-manager/internal/web"
 )
 
 // version 通过 -ldflags "-X main.version=..." 注入，来源为根目录 VERSION。
@@ -76,37 +72,16 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
-		return err
-	}
-	lock, err := datalock.Acquire(filepath.Join(cfg.DataDir, ".cnc-manager.lock"))
-	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	db, err := store.Open(cfg.Layout.DBPath)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := store.Migrate(ctx, db); err != nil {
-		return err
-	}
-	key, err := ncstore.LoadOrCreateKey(cfg.Layout.KeyPath)
+	app, err := instance.Open(ctx, cfg, version, log)
 	if err != nil {
 		return err
 	}
-	files, err := ncstore.New(cfg.Layout.NCDir, cfg.MaxUploadBytes, key)
-	if err != nil {
-		return err
-	}
-	r := repo.New(db)
+	defer app.Close()
 
-	go cleanSessions(ctx, r, log)
-
-	handler := httpapi.New(httpapi.Options{DataDir: cfg.DataDir, Version: version, Repo: r, Files: files, Log: log, SessionLifetime: cfg.SessionLifetime, Static: web.Handler()})
+	go cleanSessions(ctx, app.Repo, log)
+	handler := app.Handler
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           handler,
