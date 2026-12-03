@@ -21,8 +21,13 @@ import (
 
 func fixture(t *testing.T, username string) (*Manager, *sqlx.DB) {
 	t.Helper()
+	return fixtureWithOpen(t, username, store.Open)
+}
+
+func fixtureWithOpen(t *testing.T, username string, open func(string) (*sqlx.DB, error)) (*Manager, *sqlx.DB) {
+	t.Helper()
 	layout := config.NewLayout(t.TempDir())
-	db, err := store.Open(layout.DBPath)
+	db, err := open(layout.DBPath)
 	if err != nil {
 		t.Fatal(err)
 	}

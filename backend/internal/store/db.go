@@ -44,6 +44,10 @@ func Open(dbPath string) (*sqlx.DB, error) {
 
 // Migrate 按序号升序应用内嵌迁移，已执行的记入 schema_migration。每个脚本在单独事务里执行。
 func Migrate(ctx context.Context, db *sqlx.DB) error {
+	return migrateThrough(ctx, db, "")
+}
+
+func migrateThrough(ctx context.Context, db *sqlx.DB, through string) error {
 	if _, err := db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migration (
 			version    TEXT PRIMARY KEY,
@@ -68,6 +72,9 @@ func Migrate(ctx context.Context, db *sqlx.DB) error {
 
 	for _, name := range files {
 		version := strings.TrimSuffix(path.Base(name), ".sql")
+		if through != "" && version > through {
+			break
+		}
 		if applied[version] {
 			continue
 		}

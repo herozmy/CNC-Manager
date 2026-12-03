@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/jmoiron/sqlx"
 
@@ -52,8 +51,8 @@ func (r *Repo) BackupSnapshot(ctx context.Context, path string) error {
 	return nil
 }
 
-// CheckBackupDB requires the same schema, including constraints and indexes, as this
-// server. Unexpected triggers/views and newer schemas are rejected before any writes.
+// CheckBackupDB accepts the current schema or upgrades a verified historical schema
+// in the staged copy. Unexpected triggers/views and newer schemas are rejected.
 func (r *Repo) CheckBackupDB(ctx context.Context, path string) (BackupSummary, []BackupBlob, error) {
 	var summary BackupSummary
 	db, err := store.Open(path)
@@ -81,23 +80,16 @@ func (r *Repo) CheckBackupDB(ctx context.Context, path string) (BackupSummary, [
 	if err := db.SelectContext(ctx, &actualMigrations, `SELECT version FROM schema_migration ORDER BY version`); err != nil {
 		return summary, nil, err
 	}
-	// Upgrade only known photo-era schemas after matching every existing schema entry.
-	var missing []string
+	// Validate the complete historical schema before upgrading the staged copy.
 	if len(actualMigrations) < len(expectedMigrations) && slices.Equal(actualMigrations, expectedMigrations[:len(actualMigrations)]) {
-		missing = expectedMigrations[len(actualMigrations):]
-	}
-	if slices.Equal(missing, []string{"0010_photo_annotation"}) || slices.Equal(missing, []string{"0009_operation_photo", "0010_photo_annotation"}) {
-		oldSchema := slices.DeleteFunc(slices.Clone(expected), func(entry string) bool {
-			return strings.HasPrefix(entry, "table:photo_annotation:") || (len(missing) == 2 && strings.HasPrefix(entry, "table:operation_photo:"))
-		})
-		if slices.Equal(oldSchema, actual) {
-			if err := store.Migrate(ctx, db); err != nil {
-				return summary, nil, err
-			}
-			if err := db.SelectContext(ctx, &actual, schemaQuery); err != nil {
-				return summary, nil, err
-			}
-			actualMigrations = expectedMigrations
+		if err := store.UpgradeBackup(ctx, db); err != nil {
+			return summary, nil, err
+		}
+		if err := db.SelectContext(ctx, &actual, schemaQuery); err != nil {
+			return summary, nil, err
+		}
+		if err := db.SelectContext(ctx, &actualMigrations, `SELECT version FROM schema_migration ORDER BY version`); err != nil {
+			return summary, nil, err
 		}
 	}
 	if !reflect.DeepEqual(expected, actual) {

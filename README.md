@@ -2,7 +2,7 @@
 
 面向数控加工场景的程序台账系统，按“图纸 → 工序 → 程序 → 版本”组织 NC 文件，支持手机、平板和桌面浏览器访问。Go 服务内嵌 React 前端，业务数据使用 SQLite 保存。
 
-源码分支为 `v2`，源码基线标签为 `v2`。应用构建版本以根目录 [VERSION](VERSION) 为准；可从 [Releases](https://github.com/herozmy/CNC-Manager/releases) 下载 Linux amd64 二进制及 SHA-256 校验清单。
+Linux 源码分支为 `v2`，源码基线标签为 `v2`，构建版本以根目录 [VERSION](VERSION) 为准。iPhone 客户端使用 `ios` 分支和独立的 [ios/VERSION](ios/VERSION)，从 `0.0.0` 开始编号；可从 [Releases](https://github.com/herozmy/CNC-Manager/releases) 下载 Linux amd64 二进制及 SHA-256 校验清单。
 
 ## 手机主屏幕安装
 
@@ -279,4 +279,15 @@ docker compose up -d --no-deps cnc-manager
 
 ### iPhone 客户端
 
+IPA 独立维护 `0.x.y` 版本，App 与内嵌离线服务统一使用 `ios/VERSION`。构建生成 `CNC-Manager-ios-v<版本号>.ipa` 和 `SHA256SUMS`，对应源码标签为 `IPA-v<版本号>`；Linux 继续使用自己的版本号。
+
 在 GitHub Release 下载未签名的 IPA，用 OneDuo 签名后安装到 iOS 17 或更新版本的 iPhone。首次打开可选择本机离线、局域网 HTTP 或远程 HTTPS。离线数据保存在手机中，服务器数据保存在对应服务器，各连接独立使用。在「高级管理 → 切换连接」选择其他连接。覆盖安装时沿用原签名和应用标识，以保留本机数据。
+
+
+#### 将 Linux 图纸和程序导入 iPhone
+
+先在 Linux 端「高级管理 → 备份与迁移」创建并下载整站 ZIP，再把文件保存到 iPhone 的“文件”中。在客户端选择「本机离线」，初始化并登录本机管理员后，进入同一备份页面，选择 ZIP、核对预览，再确认“覆盖导入”。无需解压或转换文件。
+
+本版 iPhone 客户端会核对备份的完整数据库结构，并在临时副本中自动升级已知的旧版 v2 结构；保留原有 v1 整站备份导入支持。图纸、工序坐标、程序全部版本、版本刀具表、装夹照片及标注随备份导入，NC 文件保留原始编码、BOM、换行和下载文件名。本机继续使用自己的文件加密密钥，导入的 NC 会重新加密。未知、更高或被修改的数据库结构、损坏的文件和不一致的关联会被拒绝。
+
+整站导入会替换本机全部账号和业务数据，不会合并两端台账。覆盖前会自动保存本机恢复副本；导入成功后，使用 Linux 备份中的账号和密码重新登录。本机离线数据与服务器数据相互独立，后续修改不会自动同步。Linux 与 iPhone 独立升级；此兼容能力不代表旧版 Linux 程序可以读取新版客户端的备份。

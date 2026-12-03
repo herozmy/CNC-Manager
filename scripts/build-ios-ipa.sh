@@ -2,6 +2,12 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+version="$(tr -d '[:space:]' < "$root/ios/VERSION")"
+if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+  echo 'ios/VERSION 必须为三段式版本号，例如 0.0.0。' >&2
+  exit 1
+fi
+artifact="CNC-Manager-ios-v${version}.ipa"
 sdk="$(xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)" || {
   echo '需要完整 Xcode 和 iPhoneOS SDK。可通过 DEVELOPER_DIR 指定 Xcode。' >&2
   exit 1
@@ -10,7 +16,6 @@ output="$root/.local/ios"
 mkdir -p "$output"
 work="$(mktemp -d "$output/build.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-version="$(tr -d '[:space:]' < "$root/VERSION")"
 
 (cd "$root/frontend" && npm ci && npm run build)
 mkdir -p "$work/backend" "$work/Payload"
@@ -45,7 +50,9 @@ if codesign -d "$app/CNCManager" >/dev/null 2>&1; then
   echo '生成的可执行文件已签名，停止打包。' >&2
   exit 1
 fi
-(cd "$work" && /usr/bin/zip -qry CNC-Manager-v2.ipa Payload)
-unzip -tq "$work/CNC-Manager-v2.ipa"
-mv -f "$work/CNC-Manager-v2.ipa" "$output/CNC-Manager-v2.ipa"
-printf '%s\n' "$output/CNC-Manager-v2.ipa"
+(cd "$work" && /usr/bin/zip -qry "$artifact" Payload)
+unzip -tq "$work/$artifact"
+(cd "$work" && shasum -a 256 "$artifact" > SHA256SUMS)
+mv -f "$work/$artifact" "$output/$artifact"
+mv -f "$work/SHA256SUMS" "$output/SHA256SUMS"
+printf '%s\n' "$output/$artifact" "$output/SHA256SUMS"
